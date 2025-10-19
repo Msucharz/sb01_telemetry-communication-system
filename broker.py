@@ -8,7 +8,9 @@ from config import CONFIG
 
 class MQTTBroker(mp.Process):
     def __init__(self):
-        pass
+        self.downlink_queue = mp.Queue(CONFIG['system']['max_connections'])
+        self.serversocket = ConnectionServer(self.connection_queue)
+        self.connections = {}
 
     def start(self):
         pass
