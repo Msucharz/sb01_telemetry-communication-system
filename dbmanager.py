@@ -20,11 +20,32 @@ class ExperimentLog():
     
     def csvify(self):
         return [str(self.timestamp), self.topic, str(self.data)]
+
+class CommLog():
+    def __init__(self, direction, timestamp, payload):
+        self.direction = direction
+        self.timestamp = timestamp
+        self.payload = payload
+
+    @classmethod
+    def from_dict(cls, repr: dict):
+        return CommLog(repr['direction'], repr['timestamp'], repr['payload'])
+
+    def __str__(self):
+        return f"[@{self.direction}] {self.timestamp} {self.payload}"
+    
+    def csvify(self):
+        return [self.direction, str(self.timestamp), self.payload]
     
 
 class DB():
     def __init__(self):
         self.db_path = CONFIG['database']['path']
+
+    def log(self, msg: CommLog | ExperimentLog, log_path: str):
+        with open(self.db_path+log_path, 'a') as logger:
+            writer_object = csv.writer(logger, delimiter=';')
+            writer_object.writerow(msg.csvify())
 
     def push(self, log: ExperimentLog, topic: str):
         with open(self.db_path+topic+'.csv', 'a') as logger:

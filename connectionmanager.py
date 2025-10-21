@@ -8,7 +8,7 @@ class MQTTMsg():
     """simple class which represents an MQTT message
     """
     # if this wasn't python I could implement the messages according to the MQTT specification, but that requires bitwise operations, so strings it is
-    def __init__(self, type: str, data=..., topic=...):
+    def __init__(self, type: str, topic=..., data=...):
         if type not in MQTT_accepted_message_types:
             raise(ValueError(f"Unknown MQTT message type: {type}"))
         self.type = type
@@ -29,23 +29,26 @@ class MQTTMsg():
     def pickle(self):
         return pickle.dumps(self)
     
+    def encode_to_str(self):
+        return self.type+";"+(self.topic if self.topic is not ... else "NULL")+";"+(str(self.data) if self.data is not ... else "NULL")
+
     @classmethod
     def unpickle(cls, data):
         return pickle.loads(data)
-        
+    
+    @classmethod
+    def decode_from_str(cls, data: str):
+        values = data.split(";", 2)
+        return cls(values[0], topic=values[1], data=values[2])
         
 
-class ConnectionServer(mp.Process):
-    def __init__(self, communication_queue):
-        self.commqueue = communication_queue
-        self.address = CONFIG['system']['server_addr']
-        self.socknum = CONFIG['system']['server_socker_number']
-        self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.socket.bind((self.address, self.socknum))
+class Connection(mp.Process):
+    def __init__(self, client_socket: socket.socket):
+        self.sock = client_socket
 
-    def check_connection(sock: socket.socket):
+    def is_connected(self):
         try:
-            data = sock.recv(16, socket.MSG_DONTWAIT | socket.MSG_PEEK)
+            data = self.sock.recv(16, socket.MSG_DONTWAIT | socket.MSG_PEEK)
             if len(data) == 0:
                 return True
         except BlockingIOError:
@@ -54,42 +57,86 @@ class ConnectionServer(mp.Process):
             return True
         return False
 
-    def open(self):
-        self.socket.listen()
-        while True:
-            connection = self.socket.accept()
-            client = Connection(connection, self.commqueue)
-            client.start()
-
-
-class Connection(mp.Process):
-    def __init__(self, client_socket: socket.socket, communication_queue: mp.Queue):
-        self.sock = client_socket
-        self.commqueue = communication_queue
-
     def client_send(self, message: bytes):
         self.sock.send(message)
 
     def client_recv(self):
         return self.sock.recv(1024)
-    
-
 
 
 class Publisher(Connection):
-    def __init__(self, topic, client_socket, communication_queue):
-        super().__init__(client_socket, communication_queue)
+    def __init__(self, topic, client_socket, broker_uplink_queue: mp.Queue):
+        super().__init__(client_socket)
+        self.broker_uplink_queue = broker_uplink_queue
         self.topic = topic
 
     def run(self):
         while True:
             data = self.client_recv()
             message = MQTTMsg("PUBLISH", data=data, topic=self.topic)
-            self.commqueue.put(message)
-            
+            self.broker_uplink_queue.put(message)
 
 
 class Subscriber(Connection):
-    def __init__(self, topic, client_socket, communication_queue):
-        super().__init__(client_socket, communication_queue)
+    def __init__(self, topic, client_socket, broker_downlink_queue):
+        super().__init__(client_socket, broker_downlink_queue)
         self.topic = topic
+
+    def get_topic(self):
+        data = self.client_recv()
+        message = MQTTMsg.decode_from_str(data.decode())
+        if message.type != "SUBSCRIBE":
+            raise(ValueError("First message from subscriber must be of type SUBSCRIBE"))
+        else:
+            self.client_send(MQTTMsg("SUBACK").encode_to_str().encode())
+            self.topic = message.topic
+
+
+class PublisherServer(mp.Process):
+    def __init__(self, communication_queue):
+        self.commqueue = communication_queue
+        self.address = CONFIG['system']['server_addr']
+        self.socknum = CONFIG['system']['publisher_server_socker_number']
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.socket.bind((self.address, self.socknum))
+
+    def open(self):
+        self.socket.listen()
+        while True:
+            connection = self.socket.accept()
+            client = Publisher(connection, self.commqueue)
+            client.start()
+
+
+class SubscriberServer(mp.Process):
+    def __init__(self, communication_queue):
+        self.commqueue = communication_queue
+        self.address = CONFIG['system']['server_addr']
+        self.socknum = CONFIG['system']['subscriber_server_socker_number']
+        self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.socket.bind((self.address, self.socknum))
+        self.subscribers = {}
+
+    def new_topic(self, topic: str):
+        self.subscribers[topic] = []
+
+    def add_subscriber(self, topic: str, subscriber: Subscriber):
+        self.subscribers[topic].append(subscriber)
+
+    def cleanup(self):
+        for topic in self.subscribers:
+            for subscriber in self.subscribers[topic]:
+                if not subscriber.is_connected():
+                    self.subscribers[topic].remove(subscriber)
+
+    def open(self):
+        self.socket.listen()
+        while True:
+            self.cleanup()
+            connection = self.socket.accept()
+            client = Subscriber(connection, self.commqueue)
+            client.get_topic()
+            if client.topic not in self.subscribers.keys():
+                self.new_topic(client.topic)
+            self.subscribers[client.topic].append(client)
+            client.start()
