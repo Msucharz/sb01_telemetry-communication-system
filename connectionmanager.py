@@ -62,6 +62,9 @@ class Connection(mp.Process):
 
     def client_recv(self):
         return self.sock.recv(1024)
+    
+    def close_socket(self):
+        self.sock.close()
 
 
 class Publisher(Connection):
@@ -72,8 +75,16 @@ class Publisher(Connection):
 
     def run(self):
         while True:
-            data = self.client_recv()
-            message = MQTTMsg("PUBLISH", data=data, topic=self.topic)
+            message = MQTTMsg.decode_from_str(self.client_recv().decode())
+            match message.type:
+                case "CONNECT":
+                    self.client_send(MQTTMsg("CONNACK").encode_to_str().encode())
+                case "DISCONNECT":
+                    pass
+                case "PUBLISH":
+                    pass
+                case "PINGREQ":
+                    self.client_send(MQTTMsg("PINGRESP").encode_to_str().encode())
             self.broker_uplink_queue.put(message)
 
 
@@ -114,8 +125,8 @@ class SubscriberServer(mp.Process):
         self.address = CONFIG['system']['server_addr']
         self.socknum = CONFIG['system']['subscriber_server_socker_number']
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.socket.bind((self.address, self.socknum))
         self.subscribers = {}
+        self.socket.bind((self.address, self.socknum))
 
     def new_topic(self, topic: str):
         self.subscribers[topic] = []
@@ -127,6 +138,7 @@ class SubscriberServer(mp.Process):
         for topic in self.subscribers:
             for subscriber in self.subscribers[topic]:
                 if not subscriber.is_connected():
+                    subscriber.close_socket()
                     self.subscribers[topic].remove(subscriber)
 
     def open(self):
