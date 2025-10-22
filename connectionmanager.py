@@ -2,7 +2,7 @@ import socket
 import pickle
 import multiprocessing as mp
 from config import CONFIG
-MQTT_accepted_message_types = ["CONNECT", "CONNACK", "SUBSCRIBE", "SUBACK", "UNSUBSCRIBE", "UNSUBACK", "PUBLISH", "PUBACK", "DISCONNECT", "PINGREQ", "PINGRESP"]
+MQTT_accepted_message_types = ["CONNECT", "CONNACK", "SUBSCRIBE", "SUBACK", "UNSUBSCRIBE", "UNSUBACK", "PUBLISH", "PUBACK", "DISCONNECT", "PINGREQ", "PINGRESP", "INCORR"]
 
 class MQTTMsg():
     """simple class which represents an MQTT message
@@ -68,9 +68,9 @@ class Connection(mp.Process):
 
 
 class Publisher(Connection):
-    def __init__(self, topic, client_socket, broker_uplink_queue: mp.Queue):
+    def __init__(self, topic, client_socket, broker_input_queue: mp.Queue):
         super().__init__(client_socket)
-        self.broker_uplink_queue = broker_uplink_queue
+        self.broker_input_queue = broker_input_queue
         self.topic = topic
 
     def run(self):
@@ -80,28 +80,55 @@ class Publisher(Connection):
                 case "CONNECT":
                     self.client_send(MQTTMsg("CONNACK").encode_to_str().encode())
                 case "DISCONNECT":
-                    pass
+                    self.close_socket()
                 case "PUBLISH":
-                    pass
+                    self.client_send(MQTTMsg("PUBACK").encode_to_str().encode())
+                    self.broker_input_queue.put(message.pickle())
                 case "PINGREQ":
                     self.client_send(MQTTMsg("PINGRESP").encode_to_str().encode())
-            self.broker_uplink_queue.put(message)
+                case _:
+                    self.client_send(MQTTMsg("INCORR").encode_to_str().encode())
 
 
 class Subscriber(Connection):
-    def __init__(self, topic, client_socket, broker_downlink_queue):
-        super().__init__(client_socket, broker_downlink_queue)
-        self.topic = topic
-
-    def get_topic(self):
-        data = self.client_recv()
-        message = MQTTMsg.decode_from_str(data.decode())
-        if message.type != "SUBSCRIBE":
-            raise(ValueError("First message from subscriber must be of type SUBSCRIBE"))
-        else:
-            self.client_send(MQTTMsg("SUBACK").encode_to_str().encode())
-            self.topic = message.topic
-
+    def __init__(self, client_socket: socket.socket, broker_input_queue: mp.Queue, broker_output_queue: mp.Queue):
+        super().__init__(client_socket)
+        self.topic = None
+        self.data = None
+        self.broker_input_queue = broker_input_queue
+        self.broker_output_queue = broker_output_queue
+    
+    def run(self):
+        while True:
+            if self.broker_output_queue.empty():
+               client_data = self.sock.recv(1024, socket.MSG_DONTWAIT)
+               if len(client_data) != 0:
+                    client_data = MQTTMsg.decode_from_str(client_data.decode())
+                    match client_data.type:
+                        case "CONNECT":
+                            self.client_send(MQTTMsg("CONNACK").encode_to_str().encode())
+                        case "DISCONNECT":
+                            self.close_socket()
+                        case "PINGREQ":
+                            self.client_send(MQTTMsg("PINGRESP").encode_to_str().encode())
+                        case "SUBSCRIBE":
+                            self.broker_input_queue.put(client_data.pickle())
+                            self.client_send(MQTTMsg("SUBACK").encode_to_str().encode())
+                        case "UNSUBSCRIBE":
+                            self.broker_input_queue.put(client_data.pickle())
+                            self.client_send(MQTTMsg("UNSUBACK").encode_to_str().encode())
+                        case _:
+                            self.client_send(MQTTMsg("INCORR").encode_to_str().encode())
+            else:
+                while not self.broker_output_queue.empty():
+                    msg = MQTTMsg.unpickle(self.broker_output_queue.get())
+                    match msg.type:
+                        case "PUBLISH":
+                            self.data = msg.data
+                        case _:
+                            # something went wrong, ignore message
+                            pass
+                   
 
 class PublisherServer(mp.Process):
     def __init__(self, communication_queue):
@@ -125,21 +152,7 @@ class SubscriberServer(mp.Process):
         self.address = CONFIG['system']['server_addr']
         self.socknum = CONFIG['system']['subscriber_server_socker_number']
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.subscribers = {}
         self.socket.bind((self.address, self.socknum))
-
-    def new_topic(self, topic: str):
-        self.subscribers[topic] = []
-
-    def add_subscriber(self, topic: str, subscriber: Subscriber):
-        self.subscribers[topic].append(subscriber)
-
-    def cleanup(self):
-        for topic in self.subscribers:
-            for subscriber in self.subscribers[topic]:
-                if not subscriber.is_connected():
-                    subscriber.close_socket()
-                    self.subscribers[topic].remove(subscriber)
 
     def open(self):
         self.socket.listen()
@@ -147,8 +160,4 @@ class SubscriberServer(mp.Process):
             self.cleanup()
             connection = self.socket.accept()
             client = Subscriber(connection, self.commqueue)
-            client.get_topic()
-            if client.topic not in self.subscribers.keys():
-                self.new_topic(client.topic)
-            self.subscribers[client.topic].append(client)
             client.start()
