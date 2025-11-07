@@ -4,13 +4,15 @@ import uuid
 import logging
 import multiprocessing as mp
 from config import CONFIG
+import select
+import time
 MQTT_accepted_message_types = ["CONNECT", "CONNACK", "SUBSCRIBE", "SUBACK", "UNSUBSCRIBE", "UNSUBACK", "PUBLISH", "PUBACK", "DISCONNECT", "PINGREQ", "PINGRESP", "INCORR"]
 
 class MQTTMsg():
     """simple class which represents an MQTT message
     """
     # if this wasn't python I could implement the messages according to the MQTT specification, but that requires bitwise operations, so strings it is
-    def __init__(self, type: str, connection_uuid: uuid, topic=None, data=None):
+    def __init__(self, type: str, connection_uuid: uuid.UUID, topic=None, data=None):
         self.connection_uuid = connection_uuid
         if type not in MQTT_accepted_message_types:
             raise(ValueError(f"Unknown MQTT message type: {type}"))
@@ -54,7 +56,6 @@ class Connection(mp.Process):
             self.logger = mp.log_to_stderr(level=logging.DEBUG)
         self.uuid = uuid
         self.sock = client_socket
-        self.sock.settimeout(0.1)
         self.broker_input_queue = broker_input_queue
         self.broker_output_queue = broker_output_queue
 
@@ -62,12 +63,12 @@ class Connection(mp.Process):
         try:
             data = self.sock.recv(16, socket.MSG_DONTWAIT | socket.MSG_PEEK)
             if len(data) == 0:
-                return True
+                return False
         except BlockingIOError:
-            return False
+            return True
         except ConnectionResetError:
             return True
-        return False
+        return True
 
     def client_send(self, message: bytes):
         self.sock.send(message)
@@ -81,27 +82,24 @@ class Connection(mp.Process):
     def run(self):
         self.logger.debug(f" [Connection@{self.uuid}]: Started connection process.")
         while True:
-            try:
+            if self.sock in select.select([self.sock],[],[], 0.5)[0]:
                 msg = self.sock.recv(1024)
-            except BlockingIOError:
-                msg = b''
-            except TimeoutError:
-                # nothing important happened, just continue
-                msg = b''
-            if len(msg) != 0:
-                self.logger.debug(f"[Connection@{self.uuid}]: Received message: {msg.decode()}")
+                if self.verbose:
+                    self.logger.debug(f"[Connection@{self.uuid}]: Received message: {msg.decode()}")
                 message = MQTTMsg("INCORR", self.uuid)  # default to INCORR in case of malformed message
                 try:
                     message = MQTTMsg.decode_from_str(msg.decode())
                 except ValueError:
                     self.logger.debug(f"[Connection@{self.uuid}]: Malformed MQTT message received, sending INCORR...")
                     self.broker_input_queue.put(MQTTMsg("INCORR", self.uuid).pickle())
+                message.connection_uuid = self.uuid  # inbound connections will not have a UUID, so we set it here
                 match message.type:
                     case "CONNECT":
                         self.client_send(MQTTMsg("CONNACK").encode_to_str().encode())
                     case "DISCONNECT":
                         self.close_socket()
                         self.broker_input_queue.put(message.pickle())
+                        break
                     case _:
                         self.broker_input_queue.put(message.pickle())
             else:
@@ -111,18 +109,21 @@ class Connection(mp.Process):
                     broker_output = broker_output.encode_to_str()
                     self.logger.debug(f"[Connection@{self.uuid}]: Sending message from broker to client: {broker_output}")
                     self.client_send(broker_output.encode())
+                time.sleep(0.5)
 
 
 class Server(mp.Process):
-    def __init__(self, broker_input_queue, verbose: bool = False):
+    def __init__(self, broker_input_queue, broker_output_queue, verbose: bool = False):
         super().__init__()
         self.verbose = verbose
         if self.verbose:
             self.logger = mp.log_to_stderr(level=logging.DEBUG)
         self.broker_inqueue = broker_input_queue
+        self.broker_outqueue = broker_output_queue
         self.address = CONFIG['system']['server_addr']
         self.socknum = CONFIG['system']['server_socket_number']
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.socket.settimeout(CONFIG['system']['server_tickrate'])
         try:
             self.socket.bind((self.address, self.socknum))
         except OSError:
@@ -130,14 +131,19 @@ class Server(mp.Process):
             raise
         self.connqueues = []
     
-    def sendto(self, connection_uuid: uuid, msg: bytes):
+    def sendto(self, connection_uuid: uuid.UUID, msg: bytes):
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Sending message to Connection@{connection_uuid}: {MQTTMsg.unpickle(msg).encode_to_str()}")
-        for id, queue in self.connqueues:
+        for (id, queue) in self.connqueues:
             if id == connection_uuid:
                 queue.put(msg)
+                return 0
+
+        if self.verbose:
+            self.logger.debug(f"[{self.__class__.__name__}]: Connection@{connection_uuid} not found!")
+        return -1  # uuid not found
     
-    def rm_uuid(self, uuid: uuid):
+    def rm_uuid(self, uuid: uuid.UUID):
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Removing Connection@{uuid} from server...")
         for i in range(len(self.connqueues)):
@@ -147,13 +153,34 @@ class Server(mp.Process):
     def run(self):
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Starting server on {self.address}:{self.socknum}...")
+
         self.socket.listen()
+
+        if self.verbose:
+                self.logger.debug(f"[{self.__class__.__name__}]: Waiting for new connections...")
+
         while True:
-            connection = self.socket.accept()
-            if self.verbose:
-                self.logger.debug(f"[{self.__class__.__name__}]: New connection from {connection[1]}")
-            new_queue = mp.Queue(CONFIG['system']['max_queue_size'])
-            new_conn_uuid = uuid.uuid4()
-            self.connqueues.append((new_conn_uuid, new_queue))
-            client = Connection(connection[0], new_conn_uuid, self.broker_inqueue, new_queue, verbose=self.verbose)
-            client.start()
+            try:
+                connection = self.socket.accept()
+                if self.verbose:
+                    self.logger.debug(f"[{self.__class__.__name__}]: New connection from {connection[1]}")
+
+                new_queue = mp.Queue(CONFIG['system']['max_queue_size'])
+                new_conn_uuid = uuid.uuid4()
+                self.connqueues.append((new_conn_uuid, new_queue))
+                client = Connection(connection[0], new_conn_uuid, self.broker_inqueue, new_queue, verbose=self.verbose)
+                client.start()
+            except TimeoutError:
+                # handle broker output
+                while not self.broker_outqueue.empty():
+                    broker_output = MQTTMsg.unpickle(self.broker_outqueue.get())
+                    if broker_output.type != "DISCONNECT":
+                        if self.verbose:
+                            self.logger.debug(f"[{self.__class__.__name__}]: Sending message from broker to Connection@{broker_output.connection_uuid}: {broker_output.encode_to_str()}")
+                        self.sendto(broker_output.connection_uuid, broker_output.pickle())
+                    else:
+                        if self.verbose:
+                            self.logger.debug(f"[{self.__class__.__name__}]: Removing disconnected Connection queue @{broker_output.connection_uuid}")
+                        self.rm_uuid(broker_output.connection_uuid)
+
+
