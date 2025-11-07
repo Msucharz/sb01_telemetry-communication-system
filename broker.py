@@ -1,7 +1,7 @@
-import pickle
+import time
 import logging
 import multiprocessing as mp
-from connectionmanager import Server, Connection, MQTTMsg
+from connectionmanager import Server, MQTTMsg
 from dbmanager import ExperimentLog, CommLog, DB
 from config import CONFIG
 
@@ -49,8 +49,7 @@ class MQTTBroker():
         while True:
             message = MQTTMsg.unpickle(self.broker_input_queue.get())
             self.logger.debug(f"Received message from Connection@{message.connection_uuid}: {message.encode_to_str()}")
-            msg_split = message.encode_to_str().split(";", 3)
-            commlog = CommLog(msg_split[0], msg_split[2], msg_split[3])
+            commlog = CommLog("BROKER<-CONNECTION", time.time(), message.encode_to_str())
             self.database.log(commlog, "communication_log.csv")
 
             match message.type:
@@ -60,15 +59,13 @@ class MQTTBroker():
 
                 case "PUBLISH":
                     self.logger.debug(f"Storing published data from Connection@[{message.connection_uuid}] on topic '{message.topic}': {message.data}")
-                    self.database.push(ExperimentLog(message.topic, message.timestamp, message.data), message.topic)
+                    self.database.push(ExperimentLog(message.topic, time.time(), message.data), message.topic)
                     self.update_topic(message.topic, message.data)
                     self.broker_to_server_queue.put(MQTTMsg("PUBACK", message.connection_uuid, topic=message.topic).pickle())
-                    # ===================================================
-                    #       need to fix topic propagation
-                    # ===================================================
                     for subscriber in self.topics[message.topic].subscribers:
+                        self.logger.debug(f"subscribers: {self.topics[message.topic].subscribers}")
                         message.connection_uuid = subscriber
-                        self.broker_to_server_queue.put(message)
+                        self.broker_to_server_queue.put(message.pickle())
 
                 case "SUBSCRIBE":
                     self.logger.debug(f"Adding subscriber Connection@{message.connection_uuid} to topic '{message.topic}'")

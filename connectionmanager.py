@@ -8,6 +8,8 @@ import select
 import time
 MQTT_accepted_message_types = ["CONNECT", "CONNACK", "SUBSCRIBE", "SUBACK", "UNSUBSCRIBE", "UNSUBACK", "PUBLISH", "PUBACK", "DISCONNECT", "PINGREQ", "PINGRESP", "INCORR"]
 
+
+
 class MQTTMsg():
     """simple class which represents an MQTT message
     """
@@ -28,16 +30,20 @@ class MQTTMsg():
             if topic is None:
                 raise(ValueError("message is of type SUBSCRIBE but no topic was given"))
     
+
     def pickle(self):
         return pickle.dumps(self)
     
+
     def encode_to_str(self):
         return self.type+";"+str(self.connection_uuid)+";"+(self.topic if self.topic is not None else "NULL")+";"+(str(self.data) if self.data is not None else "NULL")
+
 
     @classmethod
     def unpickle(cls, data):
         return pickle.loads(data)
     
+
     @classmethod
     def decode_from_str(cls, data: str):
         values = data.split(";", 3)
@@ -47,6 +53,7 @@ class MQTTMsg():
             raise(ValueError("Malformed MQTT message string"))
         return cls(values[0], values[1], topic=values[2], data=values[3])
         
+
 
 class Connection(mp.Process):
     def __init__(self, client_socket: socket.socket, uuid: uuid, broker_input_queue: mp.Queue, broker_output_queue: mp.Queue, verbose: bool = False):
@@ -59,6 +66,7 @@ class Connection(mp.Process):
         self.broker_input_queue = broker_input_queue
         self.broker_output_queue = broker_output_queue
 
+
     def is_connected(self):
         try:
             data = self.sock.recv(16, socket.MSG_DONTWAIT | socket.MSG_PEEK)
@@ -70,14 +78,18 @@ class Connection(mp.Process):
             return True
         return True
 
+
     def client_send(self, message: bytes):
         self.sock.send(message)
+
 
     def client_recv(self):
         return self.sock.recv(1024)
     
+
     def close_socket(self):
         self.sock.close()
+
 
     def run(self):
         self.logger.debug(f" [Connection@{self.uuid}]: Started connection process.")
@@ -112,6 +124,7 @@ class Connection(mp.Process):
                 time.sleep(0.5)
 
 
+
 class Server(mp.Process):
     def __init__(self, broker_input_queue, broker_output_queue, verbose: bool = False):
         super().__init__()
@@ -131,6 +144,7 @@ class Server(mp.Process):
             raise
         self.connqueues = []
     
+
     def sendto(self, connection_uuid: uuid.UUID, msg: bytes):
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Sending message to Connection@{connection_uuid}: {MQTTMsg.unpickle(msg).encode_to_str()}")
@@ -138,11 +152,11 @@ class Server(mp.Process):
             if id == connection_uuid:
                 queue.put(msg)
                 return 0
-
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Connection@{connection_uuid} not found!")
         return -1  # uuid not found
     
+
     def rm_uuid(self, uuid: uuid.UUID):
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Removing Connection@{uuid} from server...")
@@ -150,21 +164,18 @@ class Server(mp.Process):
             if self.connqueues[i][0] == uuid:
                 self.connqueues.pop(i)
 
+
     def run(self):
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Starting server on {self.address}:{self.socknum}...")
 
         self.socket.listen()
 
-        if self.verbose:
-                self.logger.debug(f"[{self.__class__.__name__}]: Waiting for new connections...")
-
         while True:
             try:
                 connection = self.socket.accept()
                 if self.verbose:
                     self.logger.debug(f"[{self.__class__.__name__}]: New connection from {connection[1]}")
-
                 new_queue = mp.Queue(CONFIG['system']['max_queue_size'])
                 new_conn_uuid = uuid.uuid4()
                 self.connqueues.append((new_conn_uuid, new_queue))

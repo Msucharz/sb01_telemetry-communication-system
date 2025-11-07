@@ -1,9 +1,11 @@
 import csv
 from config import CONFIG
 
+
 class DBError(Exception):
     def __init__(self, *args):
         super().__init__(*args)
+
 
 class ExperimentLog():
     def __init__(self, topic, timestamp, data):
@@ -20,6 +22,7 @@ class ExperimentLog():
     
     def csvify(self):
         return [str(self.timestamp), self.topic, str(self.data)]
+
 
 class CommLog():
     def __init__(self, direction, timestamp, payload):
@@ -44,7 +47,7 @@ class DB():
 
     def log(self, msg: CommLog | ExperimentLog, log_path: str):
         with open(self.db_path+log_path, 'a') as logger:
-            writer_object = csv.writer(logger, delimiter=';')
+            writer_object = csv.writer(logger, delimiter='\t')
             writer_object.writerow(msg.csvify())
 
     def push(self, log: ExperimentLog, topic: str):
