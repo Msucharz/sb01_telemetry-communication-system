@@ -1,31 +1,26 @@
+# =========================================================
+#
+#   main program file, contains definition of Broker class
+#            and starts the whole MQTT server
+#
+# =========================================================
+
 import time
 import logging
 import multiprocessing as mp
-from connectionmanager import Server, MQTTMsg
-from dbmanager import ExperimentLog, CommLog, DB
+from connectionmanager import Server
+from structures import ExperimentLog, CommLog, MQTTMsg, Topic
+from dbmanager import DB
 from config import CONFIG
-
-
-class Topic:
-    def __init__(self, name: str):
-        self.name = name
-        self.last_data = None
-        self.subscribers = []
-
-    def add_subscriber(self, uuid):
-        if uuid not in self.subscribers:
-            self.subscribers.append(uuid)
-
-    def remove_subscriber(self, uuid):
-        if uuid in self.subscribers:
-            self.subscribers.remove(uuid)
-    
-    def update_data(self, data):
-        self.last_data = data
 
 
 class MQTTBroker():
     def __init__(self, verbose: bool = False):
+        """main MQTT server class, parses incoming messages and responds accordingly
+
+        :param verbose: write debug logs to stderr, defaults to False
+        :type verbose: bool, optional
+        """
         self.verbose = verbose
         if self.verbose:
             self.logger = mp.log_to_stderr(level=logging.DEBUG)
@@ -35,12 +30,23 @@ class MQTTBroker():
         self.server = Server(self.broker_input_queue, self.broker_to_server_queue , verbose=self.verbose)
         self.topics = {}
 
+
     def update_topic(self, topic: str, data):
+        """updates the value of specified topic
+
+        :param topic: the topic to be updated
+        :type topic: str
+        :param data: new value of topic
+        :type data: float
+        """
         if topic not in self.topics:
             self.topics[topic] = Topic(topic)
         self.topics[topic].update_data(data)
 
+
     def run(self):
+        """starts the entire server
+        """
         self.server.start()
 
         if self.verbose:

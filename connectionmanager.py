@@ -1,62 +1,36 @@
+# =======================================
+#
+#    contains definitions of Connection
+#           and Server classes, 
+#         everything TCP is here
+#
+# =======================================
+
 import socket
-import pickle
 import uuid
 import logging
 import multiprocessing as mp
 from config import CONFIG
 import select
 import time
-MQTT_accepted_message_types = ["CONNECT", "CONNACK", "SUBSCRIBE", "SUBACK", "UNSUBSCRIBE", "UNSUBACK", "PUBLISH", "PUBACK", "DISCONNECT", "PINGREQ", "PINGRESP", "INCORR"]
-
-
-
-class MQTTMsg():
-    """simple class which represents an MQTT message
-    """
-    # if this wasn't python I could implement the messages according to the MQTT specification, but that requires bitwise operations, so strings it is
-    def __init__(self, type: str, connection_uuid: uuid.UUID, topic=None, data=None):
-        self.connection_uuid = connection_uuid
-        if type not in MQTT_accepted_message_types:
-            raise(ValueError(f"Unknown MQTT message type: {type}"))
-        self.type = type
-        self.topic = topic
-        self.data = data
-        if self.type == "PUBLISH":
-            if data is None:
-                raise(ValueError("message is of type PUBLISH but no data was given"))
-            elif topic is None:
-                raise(ValueError("message is of type PUBLISH but no topic was given"))
-        elif self.type == "SUBSCRIBE":
-            if topic is None:
-                raise(ValueError("message is of type SUBSCRIBE but no topic was given"))
-    
-
-    def pickle(self):
-        return pickle.dumps(self)
-    
-
-    def encode_to_str(self):
-        return self.type+";"+str(self.connection_uuid)+";"+(self.topic if self.topic is not None else "NULL")+";"+(str(self.data) if self.data is not None else "NULL")
-
-
-    @classmethod
-    def unpickle(cls, data):
-        return pickle.loads(data)
-    
-
-    @classmethod
-    def decode_from_str(cls, data: str):
-        values = data.split(";", 3)
-        try:
-            temp = values[3]
-        except IndexError:
-            raise(ValueError("Malformed MQTT message string"))
-        return cls(values[0], values[1], topic=values[2], data=values[3])
-        
+from structures import MQTTMsg
 
 
 class Connection(mp.Process):
     def __init__(self, client_socket: socket.socket, uuid: uuid, broker_input_queue: mp.Queue, broker_output_queue: mp.Queue, verbose: bool = False):
+        """represents an outside connection, manages the socket session and serves as an abstraction layer for the broker, as well as automatically answers a few basic messages.
+        
+        :param client_socket: an open session socket connected to the MQTT client
+        :type client_socket: socket.socket
+        :param uuid: unique ID
+        :type uuid: uuid
+        :param broker_input_queue: 1-way queue for relaying messages to Broker
+        :type broker_input_queue: mp.Queue
+        :param broker_output_queue: 1-way queue for recieving messages from Broker (mediated by Server class)
+        :type broker_output_queue: mp.Queue
+        :param verbose: write debug messages, defaults to False
+        :type verbose: bool, optional
+        """
         super().__init__()
         self.verbose = verbose
         if self.verbose:
@@ -68,6 +42,11 @@ class Connection(mp.Process):
 
 
     def is_connected(self):
+        """checks if socket is still connected. OBSOLETE, use select.select()
+
+        :return: True if socket is still connected, False if not
+        :rtype: bool
+        """
         try:
             data = self.sock.recv(16, socket.MSG_DONTWAIT | socket.MSG_PEEK)
             if len(data) == 0:
@@ -80,18 +59,32 @@ class Connection(mp.Process):
 
 
     def client_send(self, message: bytes):
+        """sends bytes to client
+
+        :param message: message to be sent to client
+        :type message: bytes
+        """
         self.sock.send(message)
 
 
     def client_recv(self):
+        """recieve message from client. May throw any socket related exception
+
+        :return: message to be recieved
+        :rtype: bytes
+        """
         return self.sock.recv(1024)
     
 
     def close_socket(self):
+        """closes client socket
+        """
         self.sock.close()
 
 
     def run(self):
+        """starts Connection process, listens for messages from client and relays them to Broker, listens for messages from Broker and relays them to the client
+        """
         self.logger.debug(f" [Connection@{self.uuid}]: Started connection process.")
         while True:
             if self.sock in select.select([self.sock],[],[], 0.5)[0]:
@@ -126,7 +119,16 @@ class Connection(mp.Process):
 
 
 class Server(mp.Process):
-    def __init__(self, broker_input_queue, broker_output_queue, verbose: bool = False):
+    def __init__(self, broker_input_queue: mp.Queue, broker_output_queue: mp.Queue, verbose: bool = False):
+        """handles accepting incoming connections and managing Connection objects
+
+        :param broker_input_queue: 1-way message queue for **Communication->Broker** communication
+        :type broker_input_queue: mp.Queue
+        :param broker_output_queue: 1-way message queue for **Broker->Server** communication
+        :type broker_output_queue: mp.Queue
+        :param verbose: propagates the verbosity setting from Broker, defaults to False
+        :type verbose: bool, optional
+        """
         super().__init__()
         self.verbose = verbose
         if self.verbose:
@@ -146,6 +148,15 @@ class Server(mp.Process):
     
 
     def sendto(self, connection_uuid: uuid.UUID, msg: bytes):
+        """sends message to Connection specified by uuid
+
+        :param connection_uuid: uuid of the Connection object the message will be sent to
+        :type connection_uuid: uuid.UUID
+        :param msg: the message to be sent to the specified Connection object
+        :type msg: bytes
+        :return: error code: 0 - message sent correctly; 1 - specified uuid not found
+        :rtype: int
+        """
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Sending message to Connection@{connection_uuid}: {MQTTMsg.unpickle(msg).encode_to_str()}")
         for (id, queue) in self.connqueues:
@@ -158,14 +169,27 @@ class Server(mp.Process):
     
 
     def rm_uuid(self, uuid: uuid.UUID):
+        """removes Connection object specified by uuid from Server's internal connection list
+
+        :param uuid: uuid of Connection object to be removed
+        :type uuid: uuid.UUID
+        :return: error code: 0 - Connection object removed correctly; 1 - specified uuid not found
+        :rtype: int
+        """
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Removing Connection@{uuid} from server...")
         for i in range(len(self.connqueues)):
             if self.connqueues[i][0] == uuid:
                 self.connqueues.pop(i)
+                return 0
+        if self.verbose:
+            self.logger.debug(f"[{self.__class__.__name__}]: Connection@{uuid} not found!")
+        return -1
 
 
     def run(self):
+        """starts Server process, opens server socket and starts managing message message propagation
+        """
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Starting server on {self.address}:{self.socknum}...")
 
