@@ -1,0 +1,2 @@
+source /home/maciek/Development/ska-projekt-rekrutacyjny-sb01/client/tcp_client/build/gdbinit/symbols
+source /home/maciek/Development/ska-projekt-rekrutacyjny-sb01/client/tcp_client/build/gdbinit/connect
