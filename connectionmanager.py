@@ -42,20 +42,7 @@ class Connection(mp.Process):
 
 
     def is_connected(self):
-        """checks if socket is still connected. OBSOLETE, use select.select()
-
-        :return: True if socket is still connected, False if not
-        :rtype: bool
-        """
-        try:
-            data = self.sock.recv(16, socket.MSG_DONTWAIT | socket.MSG_PEEK)
-            if len(data) == 0:
-                return False
-        except BlockingIOError:
-            return True
-        except ConnectionResetError:
-            return True
-        return True
+        return select.select([self.sock], [], [], 0)[0] != []
 
 
     def client_send(self, message: bytes):
@@ -91,12 +78,14 @@ class Connection(mp.Process):
                 msg = self.sock.recv(1024)
                 if self.verbose:
                     self.logger.debug(f"[Connection@{self.uuid}]: Received message: {msg.decode()}")
+
                 message = MQTTMsg("INCORR", self.uuid)  # default to INCORR in case of malformed message
                 try:
                     message = MQTTMsg.decode_from_str(msg.decode())
                 except ValueError:
                     self.logger.debug(f"[Connection@{self.uuid}]: Malformed MQTT message received, sending INCORR...")
                     self.broker_input_queue.put(MQTTMsg("INCORR", self.uuid).pickle())
+
                 message.connection_uuid = self.uuid  # inbound connections will not have a UUID, so we set it here
                 match message.type:
                     case "CONNECT":
@@ -115,6 +104,72 @@ class Connection(mp.Process):
                     self.logger.debug(f"[Connection@{self.uuid}]: Sending message from broker to client: {broker_output}")
                     self.client_send(broker_output.encode())
                 time.sleep(0.5)
+
+
+
+class ConnectionManager:
+    def __init__(self):
+        self.connections = {}
+
+    def create_connection(self, client_socket: socket.socket, broker_input_queue: mp.Queue, broker_output_queue: mp.Queue, verbose: bool = False) -> uuid.UUID:
+        """creates a new Connection object and starts its process
+
+        :param client_socket: an open session socket connected to the MQTT client
+        :type client_socket: socket.socket
+        :param broker_input_queue: 1-way queue for relaying messages to Broker
+        :type broker_input_queue: mp.Queue
+        :param broker_output_queue: 1-way queue for recieving messages from Broker (mediated by Server class)
+        :type broker_output_queue: mp.Queue
+        :param verbose: write debug messages, defaults to False
+        :type verbose: bool, optional
+        :return: uuid of the created Connection object
+        :rtype: uuid.UUID
+        """
+        new_uuid = uuid.uuid4()
+        new_connection = Connection(client_socket, new_uuid, broker_input_queue, broker_output_queue, verbose=verbose)
+        new_connection.start()
+        self.connections[new_uuid] = new_connection
+        return new_uuid
+    
+    def remove_connection(self, connection_uuid: uuid.UUID) -> None:
+        """removes Connection object specified by uuid from internal connection list
+
+        :param connection_uuid: uuid of Connection object to be removed
+        :type connection_uuid: uuid.UUID
+        :raises KeyError: if specified uuid not found
+        """
+        if connection_uuid in self.connections:
+            del self.connections[connection_uuid]
+        else:
+            raise KeyError(f"Connection with uuid {connection_uuid} not found.")
+        
+    def get_connection(self, connection_uuid: uuid.UUID) -> Connection:
+        """retrieves Connection object specified by uuid from internal connection list
+
+        :param connection_uuid: uuid of Connection object to be retrieved
+        :type connection_uuid: uuid.UUID
+        :raises KeyError: if specified uuid not found
+        :return: Connection object specified by uuid
+        :rtype: Connection
+        """
+        if connection_uuid in self.connections:
+            return self.connections[connection_uuid]
+        else:
+            raise KeyError(f"Connection with uuid {connection_uuid} not found.")
+    
+    def clear_lost_connections(self) -> None:
+        """removes all disconnected Connection objects from internal connection list
+        """
+        for connection_uuid, connection in list(self.connections.items()):
+            if not connection.is_connected():
+                del self.connections[connection_uuid]
+
+    def close(self) -> None:
+        """closes all Connection objects in internal connection list
+        """
+        for connection in self.connections.values():
+            connection.close_socket()
+        self.connections.clear()
 
 
 
@@ -144,7 +199,7 @@ class Server(mp.Process):
         except OSError:
             self.logger.debug(f"[{self.__class__.__name__}]: Could not bind to {self.address}:{self.socknum}, address already in use?")
             raise
-        self.connqueues = []
+        self.connections = ConnectionManager()
     
 
     def sendto(self, connection_uuid: uuid.UUID, msg: bytes):
@@ -159,13 +214,14 @@ class Server(mp.Process):
         """
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Sending message to Connection@{connection_uuid}: {MQTTMsg.unpickle(msg).encode_to_str()}")
-        for (id, queue) in self.connqueues:
-            if id == connection_uuid:
-                queue.put(msg)
-                return 0
-        if self.verbose:
-            self.logger.debug(f"[{self.__class__.__name__}]: Connection@{connection_uuid} not found!")
-        return -1  # uuid not found
+        self.connections.clear_lost_connections()
+        try:
+            self.connections.get_connection(connection_uuid).broker_output_queue.put(msg)
+            return 0
+        except KeyError:
+            if self.verbose:
+                self.logger.debug(f"[{self.__class__.__name__}]: Connection@{connection_uuid} not found!")
+            return -1  # uuid not found
     
 
     def rm_uuid(self, uuid: uuid.UUID):
@@ -178,13 +234,14 @@ class Server(mp.Process):
         """
         if self.verbose:
             self.logger.debug(f"[{self.__class__.__name__}]: Removing Connection@{uuid} from server...")
-        for i in range(len(self.connqueues)):
-            if self.connqueues[i][0] == uuid:
-                self.connqueues.pop(i)
-                return 0
-        if self.verbose:
-            self.logger.debug(f"[{self.__class__.__name__}]: Connection@{uuid} not found!")
-        return -1
+        self.connections.clear_lost_connections()
+        try:
+            self.connections.remove_connection(uuid)
+            return 0
+        except KeyError:
+            if self.verbose:
+                self.logger.debug(f"[{self.__class__.__name__}]: Connection@{uuid} not found!")
+            return -1
 
 
     def run(self):
@@ -200,11 +257,8 @@ class Server(mp.Process):
                 connection = self.socket.accept()
                 if self.verbose:
                     self.logger.debug(f"[{self.__class__.__name__}]: New connection from {connection[1]}")
-                new_queue = mp.Queue(CONFIG['system']['max_queue_size'])
-                new_conn_uuid = uuid.uuid4()
-                self.connqueues.append((new_conn_uuid, new_queue))
-                client = Connection(connection[0], new_conn_uuid, self.broker_inqueue, new_queue, verbose=self.verbose)
-                client.start()
+                new_client_queue = mp.Queue(CONFIG['system']['max_queue_size'])
+                self.connections.create_connection(connection[0], self.broker_inqueue, new_client_queue, verbose=self.verbose)
             except TimeoutError:
                 # handle broker output
                 while not self.broker_outqueue.empty():
