@@ -4,7 +4,23 @@
 # ==========================================================
 from config import CONFIG
 import uuid
-import pickle # will not be needed in the future
+from io import BytesIO
+from enum import Enum, EnumType
+
+class MQTTTypes(Enum):
+    CONNECT     = b'\x10'
+    CONNACK     = b'\x20'
+    PUBLISH     = b'\x30'
+    PUBACK      = b'\x40'
+    SUBSCRIBE   = b'\x82'
+    SUBACK      = b'\x90'
+    UNSUBSCRIBE = b'\xa2'
+    UNSUBACK    = b'\xb0'
+    PINGREQ     = b'\xc0'
+    PINGRESP    = b'\xd0'
+    DISCONNECT  = b'\xe0'
+    AUTH        = b'\xf0'
+
 
 class ExperimentLog():
     def __init__(self, topic, timestamp, data):
@@ -83,45 +99,67 @@ class CommLog():
     
 
 class MQTTMsg():
-    # this will be rewritten to function on bytestreams, integers and floats in the future so no documentation yet
-    def __init__(self, type: str, connection_uuid: uuid.UUID, topic=None, data=None):
+    # this will not be fully compliant with the MQTT5.0 standard as I am a lazy bastard
+    # more specifically, I am not touching QoS bytes
+    def __init__(self, type: EnumType, connection_uuid: uuid.UUID, packet_id: bytes, topic: str =None, data: bytes =None):
         self.connection_uuid = connection_uuid
-        if type not in CONFIG['system']['MQTT_accepted_message_types']:
-            raise(ValueError(f"Unknown MQTT message type: {type}"))
         self.type = type
         self.topic = topic
         self.data = data
-        if self.type == "PUBLISH":
-            if data is None:
-                raise(ValueError("message is of type PUBLISH but no data was given"))
-            elif topic is None:
-                raise(ValueError("message is of type PUBLISH but no topic was given"))
-        elif self.type == "SUBSCRIBE":
-            if topic is None:
-                raise(ValueError("message is of type SUBSCRIBE but no topic was given"))
+        self.packet_id = packet_id  # a 2-byte unique integer ID is expected
     
 
-    def pickle(self):
-        return pickle.dumps(self)
+    def encode(self):
+        assembly_stream = BytesIO()
+        assembly_stream.write(self.type)
+
+        remaining_length = bytearray([]) # will set this later, when this size is known
+        variable_header = BytesIO()
+
+        match self.topic:  # will only cover messages that can be sent by the server
+            case MQTTTypes.CONNACK:
+                variable_header.write(b'\x00')  # pointedly ignoring session continuation and assuming the server is running in Clean State mode with no session perisitence
+                variable_header.write(b'\x00')  # success reason code
+                #  properties are not needed for this use case, so they will not be implemented
+            case MQTTTypes.PUBLISH:
+                variable_header.write(self.topic.encode())
+                variable_header.write(self.packet_id)
+                variable_header.write(self.data)
+            case MQTTTypes.PUBACK:
+                variable_header.write(self.packet_id)
+                variable_header.write(b'\x00')  # success reason code
+            case MQTTTypes.SUBACK:
+                variable_header.write(self.packet_id)
+                variable_header.write('\x00')  # success reason code (technically in the payload, not in the header)
+            case MQTTTypes.UNSUBACK:
+                variable_header.write(self.packet_id)
+                variable_header.write('\x00')  # success reason code (technically in the payload, not in the header)
+            case MQTTTypes.PINGRESP:
+                pass
     
+        length = len(variable_header.getbuffer())
 
-    def encode_to_str(self):
-        return self.type+";"+str(self.connection_uuid)+";"+(self.topic if self.topic is not None else "NULL")+";"+(str(self.data) if self.data is not None else "NULL")
+        while True:
+            byte = length % 128
+            length = length // 128
+            
+            if length > 0:
+                byte |= 0x80  # Set continuation bit
+                
+            remaining_length.extend(byte.to_bytes())
 
+            if length == 0:
+                break
+        
+        assembly_stream.write(bytes(remaining_length))
+        assembly_stream.write(variable_header.read())
+
+        return assembly_stream.read()
+        
 
     @classmethod
-    def unpickle(cls, data):
-        return pickle.loads(data)
-    
-
-    @classmethod
-    def decode_from_str(cls, data: str):
-        values = data.split(";", 3)
-        try:
-            temp = values[3]
-        except IndexError:
-            raise(ValueError("Malformed MQTT message string"))
-        return cls(values[0], values[1], topic=values[2], data=values[3])
+    def decode(cls, data: bytes):
+        raise NotImplementedError
   
 
 class Topic:
@@ -163,3 +201,4 @@ class Topic:
     
     def update_data(self, data):
         self.last_data = data
+
