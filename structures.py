@@ -27,6 +27,43 @@ class MQTTTypes:
     PINGRESP    = b'\xd0'
     DISCONNECT  = b'\xe0'
     AUTH        = b'\xf0'
+    all_types = [CONNECT, CONNACK, PUBLISH, PUBACK, SUBSCRIBE, SUBACK, UNSUBSCRIBE, UNSUBACK, PINGREQ, PINGRESP, DISCONNECT, AUTH]
+
+    def string_by_value(byte: bytes):
+        if len(byte) > 1:
+            raise ValueError("Only 1 byte values are accepted")
+        match byte:
+            case MQTTTypes.CONNECT:
+                return "CONNECT"
+            case MQTTTypes.CONNACK:
+                return "CONNACK"
+            case MQTTTypes.PUBLISH:
+                return "PUBLISH"
+            case MQTTTypes.PUBACK:
+                return "PUBACK"
+            case MQTTTypes.SUBSCRIBE:
+                return "SUBSCRIBE"
+            case MQTTTypes.SUBACK:
+                return "SUBACK"
+            case MQTTTypes.UNSUBSCRIBE:
+                return "UNSUBSCRIBE"
+            case MQTTTypes.UNSUBACK:
+                return "UNSUBACK"
+            case MQTTTypes.PINGREQ:
+                return "PINGREQ"
+            case MQTTTypes.PINGRESP:
+                return "PINGRESP"
+            case MQTTTypes.DISCONNECT:
+                return "DISCONNECT"
+            case MQTTTypes.AUTH:
+                return "AUTH"
+            case _:
+                if (byte[0] & 0xf0) == MQTTTypes.PUBLISH:
+                    return "PUBLISH"
+                elif byte in [b'\x50', b'\x62', b'\x70']:
+                    raise MQTTTypes("Unimplemented MQTT message type")
+                else:
+                    raise MQTTTypes("Unknown MQTT message type")
 
 
 class ExperimentLog():
@@ -117,57 +154,57 @@ class MQTTMsg():
     
 
     def encode(self):
-        assembly_stream = BytesIO()
-        bytes_written = assembly_stream.write(self.type)
+        assembly_array = bytearray([])
+        assembly_array.extend(self.type)
 
         remaining_length = bytearray([]) # will set this later, when this size is known
-        variable_header = BytesIO()
+        variable_header = bytearray([])
 
         match self.type:  # will cover all message types, ones not sent by the server are encoded for transporting through IPC queues
             case MQTTTypes.CONNECT:
-                variable_header.write(b'\x00\x04MQTT')  # protocol name
-                variable_header.write(b'\x05')  # protocol level 5
-                variable_header.write(b'\x02')  # connect flags (clean start only, no authentification, no will)
-                variable_header.write(b'\x00\x00') # no automatic keepalive, will probably still do it manually clientside
+                variable_header.extend(b'\x00\x04MQTT')  # protocol name
+                variable_header.extend(b'\x05')  # protocol level 5
+                variable_header.extend(b'\x02')  # connect flags (clean start only, no authentification, no will)
+                variable_header.extend(b'\x00\x00') # no automatic keepalive, will probably still do it manually clientside
             case MQTTTypes.CONNACK:
-                variable_header.write(b'\x00')  # pointedly ignoring session continuation and assuming the server is running in Clean State mode with no session perisitence
-                variable_header.write(b'\x00')  # success reason code
+                variable_header.extend(b'\x00')  # pointedly ignoring session continuation and assuming the server is running in Clean State mode with no session perisitence
+                variable_header.extend(b'\x00')  # success reason code
             case MQTTTypes.PUBLISH:
-                variable_header.write(len(self.topic).to_bytes(2, 'big'))
-                variable_header.write(self.topic.encode())
-                variable_header.write(self.packet_id)
-                variable_header.write(b'\x00') # property length 0
-                variable_header.write(self.data)
+                variable_header.extend(len(self.topic).to_bytes(2, 'big'))
+                variable_header.extend(self.topic.encode())
+                variable_header.extend(self.packet_id)
+                variable_header.extend(b'\x00') # property length 0
+                variable_header.extend(self.data)
             case MQTTTypes.PUBACK:
-                variable_header.write(self.packet_id)
-                variable_header.write(b'\x00')  # success reason code
+                variable_header.extend(self.packet_id)
+                variable_header.extend(b'\x00')  # success reason code
             case MQTTTypes.SUBSCRIBE:
-                variable_header.write(self.packet_id)
-                variable_header.write(b'\x00') # property length 0
-                variable_header.write(len(self.topic).to_bytes(2, 'big'))
-                variable_header.write(self.topic.encode())
-                variable_header.write(b'\x00')  # QoS 0, no No Local, no Retain As Published, Retain Handling 0
+                variable_header.extend(self.packet_id)
+                variable_header.extend(b'\x00') # property length 0
+                variable_header.extend(len(self.topic).to_bytes(2, 'big'))
+                variable_header.extend(self.topic.encode())
+                variable_header.extend(b'\x00')  # QoS 0, no No Local, no Retain As Published, Retain Handling 0
             case MQTTTypes.SUBACK:
-                variable_header.write(self.packet_id)
-                variable_header.write('\x00')  # success reason code (technically in the payload, not in the header)
+                variable_header.extend(self.packet_id)
+                variable_header.extend(b'\x00')  # success reason code (technically in the payload, not in the header)
             case MQTTTypes.UNSUBSCRIBE:
-                variable_header.write(self.packet_id)
-                variable_header.write(b'\x00') # property length 0
-                variable_header.write(len(self.topic).to_bytes(2, 'big'))
-                variable_header.write(self.topic.encode())
+                variable_header.extend(self.packet_id)
+                variable_header.extend(b'\x00') # property length 0
+                variable_header.extend(len(self.topic).to_bytes(2, 'big'))
+                variable_header.extend(self.topic.encode())
             case MQTTTypes.UNSUBACK:
-                variable_header.write(self.packet_id)
-                variable_header.write('\x00')  # success reason code (technically in the payload, not in the header)
+                variable_header.extend(self.packet_id)
+                variable_header.extend(b'\x00')  # success reason code (technically in the payload, not in the header)
             case MQTTTypes.PINGREQ:
                 pass
             case MQTTTypes.PINGRESP:
                 pass
             case MQTTTypes.DISCONNECT:
-                variable_header.write(b'\x00')  # success reason code
+                variable_header.extend(b'\x00')  # success reason code
             case MQTTTypes.AUTH:
-                variable_header.write(b'\x00')  # success reason code
+                variable_header.extend(b'\x00')  # success reason code
     
-        length = len(variable_header.getbuffer())
+        length = len(variable_header)
 
         while True:
             byte = length % 128
@@ -181,33 +218,26 @@ class MQTTMsg():
             if length == 0:
                 break
         
-        bytes_written += assembly_stream.write(bytes(remaining_length))
-        bytes_written += assembly_stream.write(variable_header.read())
-        print(bytes_written)
-
-        assembled_packet = assembly_stream.read()
-        return assembled_packet
+        assembly_array.extend(remaining_length)
+        assembly_array.extend(variable_header)
+        
+        return bytes(assembly_array)
         
 
     @classmethod
-    def decode(cls, data: bytes):
+    def decode(cls, data: bytes) -> MQTTMsg:
         input_stream = BytesIO(data)
-        input_type = input_stream.read(1)
-        try:
-            msg_type = MQTTTypes(input_type)
-        except ValueError:
-            msg_type = msg_type & 0xf0
-            try:
-                msg_type = MQTTTypes(msg_type)
-                if msg_type != MQTTTypes.PUBLISH:
-                    raise MQTTError("Invalid MQTT message type")
-            except ValueError:
+        msg_type = input_stream.read(1)
+        if msg_type not in MQTTTypes.all_types:
+            if (msg_type & 0xf0) != MQTTTypes.PUBLISH:
                 raise MQTTError("Invalid MQTT message type")
+            else:
+                msg_type = MQTTTypes.PUBLISH
         # read remaining length
         multiplier = 1
         value = 0
         while True:
-            byte = input_stream.read(1)
+            byte = int.from_bytes(input_stream.read(1))
             value += (byte & 0x7F) * multiplier
             if (byte & 0x80) == 0:
                 break
@@ -268,16 +298,47 @@ class MQTTMsg():
                 return MQTTMsg(msg_type, None, None)
             
             case MQTTTypes.DISCONNECT:
-                if (input_stream.read(1) == '\x00'):
+                if (input_stream.read(1) == b'\x00'):
                     return MQTTMsg(msg_type, None, None)
                 else:
                     raise MQTTError("Nonzero reason code of DISCONNECT")
 
             case MQTTTypes.AUTH:
-                if (input_stream.read(1) == '\x00'):
-                    return MQTTTypes(msg_type, None, None)
+                if (input_stream.read(1) == b'\x00'):
+                    return MQTTMsg(msg_type, None, None)
                 else:
                     raise MQTTError("Nonzero reason code of AUTH")
+    
+    def stringify(self):
+        universal = (f"{MQTTTypes.string_by_value(self.type)}: cUID - {self.connection_uuid}; ")
+        match self.type:
+            case MQTTTypes.CONNECT:
+                pass
+            case MQTTTypes.CONNACK:
+                pass
+            case MQTTTypes.PUBLISH:
+                universal += f"pID - {self.packet_id}; topic - {self.topic}; payload - {self.data}"
+            case MQTTTypes.PUBACK:
+                universal += f"pID - {self.packet_id}"
+            case MQTTTypes.SUBSCRIBE:
+                universal += f"pID - {self.packet_id}; topic - {self.topic}"
+            case MQTTTypes.SUBACK:
+                universal += f"pID - {self.packet_id}"
+            case MQTTTypes.UNSUBSCRIBE:
+                universal += f"pID - {self.packet_id}; topic - {self.topic}"
+            case MQTTTypes.UNSUBACK:
+                universal += f"pID - {self.packet_id}"
+            case MQTTTypes.PINGREQ:
+                pass
+            case MQTTTypes.PINGRESP:
+                pass
+            case MQTTTypes.DISCONNECT:
+                pass
+            case MQTTTypes.AUTH:
+                pass
+            case _:
+                raise MQTTError("Unknown message type")
+        return universal
 
   
 
@@ -321,7 +382,3 @@ class Topic:
     def update_data(self, data):
         self.last_data = data
 
-
-msg = MQTTMsg(MQTTTypes.CONNECT, None, None)
-encoded = msg.encode()
-print(encoded)
