@@ -13,7 +13,7 @@ import multiprocessing as mp
 from config import CONFIG
 import select
 import time
-from structures import MQTTMsg, MQTTError
+from structures import MQTTMsg, MQTTError, MQTTTypes
 
 
 class Connection(mp.Process):
@@ -44,6 +44,7 @@ class Connection(mp.Process):
     def is_read_ready(self):
         return select.select([self.sock], [], [], 0)[0] != []
     
+
     def is_connected(self):
         select.select([self.sock], [self.sock], [self.sock], 0) != ([], [], [])
 
@@ -87,18 +88,8 @@ class Connection(mp.Process):
                 except MQTTError:
                     self.logger.debug(f"[Connection@{self.uuid}]: Malformed MQTT message received, ignoring")
                     continue
-
                 message.connection_uuid = self.uuid  # inbound connections will not have a UUID, so we set it here
-                match message.type:
-                    case "CONNECT":
-                        # TODO: this is not necessary, move functionality to broker
-                        self.client_send(MQTTMsg("CONNACK").encode())
-                    case "DISCONNECT":
-                        self.close_socket()
-                        self.broker_input_queue.put(message)
-                        break
-                    case _:
-                        self.broker_input_queue.put(message.encode())
+                self.broker_input_queue.put(message.encode())
             else:
                 self.logger.debug(f"[Connection@{self.uuid}]: No data received, checking broker output queue...")
                 while not self.broker_output_queue.empty():
@@ -262,13 +253,12 @@ class Server(mp.Process):
                 new_client_queue = mp.Queue(CONFIG['system']['max_queue_size'])
                 self.connections.create_connection(connection[0], self.broker_inqueue, new_client_queue, verbose=self.verbose)
             except TimeoutError:
-                # passthrough broker messages
-                # TODO: Holy shit this needs fixing
+                # pass broker messages
                 while not self.broker_outqueue.empty():
                     broker_output = MQTTMsg.decode(self.broker_outqueue.get())
-                    if broker_output.type != "DISCONNECT":
+                    if broker_output.type != MQTTTypes.DISCONNECT:
                         if self.verbose:
-                            self.logger.debug(f"[{self.__class__.__name__}]: Sending message from broker to Connection@{broker_output.connection_uuid}: {broker_output.encode()}")
+                            self.logger.debug(f"[{self.__class__.__name__}]: Sending message from broker to Connection@{broker_output.connection_uuid}: {broker_output.stringify()}")
                         self.sendto(broker_output.connection_uuid, broker_output.encode())
                     else:
                         if self.verbose:

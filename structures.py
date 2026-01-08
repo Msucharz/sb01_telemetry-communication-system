@@ -225,7 +225,7 @@ class MQTTMsg():
         
 
     @classmethod
-    def decode(cls, data: bytes) -> MQTTMsg:
+    def decode(cls, data: bytes) -> 'MQTTMsg':
         input_stream = BytesIO(data)
         msg_type = input_stream.read(1)
         if msg_type not in MQTTTypes.all_types:
@@ -309,7 +309,8 @@ class MQTTMsg():
                 else:
                     raise MQTTError("Nonzero reason code of AUTH")
     
-    def stringify(self):
+
+    def stringify(self) -> str:
         universal = (f"{MQTTTypes.string_by_value(self.type)}: cUID - {self.connection_uuid}; ")
         match self.type:
             case MQTTTypes.CONNECT:
@@ -381,4 +382,7 @@ class Topic:
     
     def update_data(self, data):
         self.last_data = data
+
+    def get_data(self):
+        return self.last_data
 
