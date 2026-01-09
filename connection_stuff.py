@@ -13,6 +13,8 @@ import multiprocessing as mp
 from config import CONFIG
 import select
 import time
+from pickle import dumps as pickle
+from pickle import loads as unpickle
 from structures import MQTTMsg, MQTTError, MQTTTypes
 
 
@@ -46,7 +48,7 @@ class Connection(mp.Process):
     
 
     def is_connected(self):
-        select.select([self.sock], [self.sock], [self.sock], 0) != ([], [], [])
+        return select.select([self.sock], [self.sock], [self.sock], 0) != ([], [], [])
 
 
     def client_send(self, message: bytes):
@@ -81,28 +83,37 @@ class Connection(mp.Process):
             if self.is_read_ready():
                 raw_msg = self.sock.recv(1024)
                 if self.verbose:
-                    self.logger.debug(f"[Connection@{self.uuid}]: Received message: {raw_msg.decode()}")
-
+                    self.logger.debug(f"[Connection@{self.uuid}]: Received message: {MQTTMsg.decode(raw_msg).stringify()}")
                 try:
                     message = MQTTMsg.decode(raw_msg)
                 except MQTTError:
                     self.logger.debug(f"[Connection@{self.uuid}]: Malformed MQTT message received, ignoring")
                     continue
+                except TypeError:
+                    self.logger.debug(f"[Connection@{self.uuid}]: Empty or malformed message received, kill connection")
+                    self.close_socket()
+                    break
                 message.connection_uuid = self.uuid  # inbound connections will not have a UUID, so we set it here
-                self.broker_input_queue.put(message.encode())
+                self.broker_input_queue.put(pickle(message))
             else:
                 self.logger.debug(f"[Connection@{self.uuid}]: No data received, checking broker output queue...")
                 while not self.broker_output_queue.empty():
-                    broker_output = self.broker_output_queue.get()
-                    self.logger.debug(f"[Connection@{self.uuid}]: Sending message from broker to client: {broker_output}")
+                    broker_output = unpickle(self.broker_output_queue.get()).encode()
+                    if self.verbose:
+                        self.logger.debug(f"[Connection@{self.uuid}]: Sending message from broker to client: {broker_output}")
                     self.client_send(broker_output)
                 time.sleep(0.5)
 
 
 
 class ConnectionManager:
-    def __init__(self):
+    def __init__(self, logger = None):
         self.connections = {}
+        if logger is not None:
+            self.logger = logger
+            self.verbose = True
+        else:
+            self.verbose = False
 
     def create_connection(self, client_socket: socket.socket, broker_input_queue: mp.Queue, broker_output_queue: mp.Queue, verbose: bool = False) -> uuid.UUID:
         """creates a new Connection object and starts its process
@@ -131,7 +142,7 @@ class ConnectionManager:
         :type connection_uuid: uuid.UUID
         :raises KeyError: if specified uuid not found
         """
-        if connection_uuid in self.connections:
+        if connection_uuid in self.connections.keys():
             del self.connections[connection_uuid]
         else:
             raise KeyError(f"Connection with uuid {connection_uuid} not found.")
@@ -145,9 +156,11 @@ class ConnectionManager:
         :return: Connection object specified by uuid
         :rtype: Connection
         """
-        if connection_uuid in self.connections:
+        if connection_uuid in self.connections.keys():
             return self.connections[connection_uuid]
         else:
+            if self.verbose:
+                self.logger.debug(f"current connections: {self.connections.keys()}, requested: {connection_uuid}")
             raise KeyError(f"Connection with uuid {connection_uuid} not found.")
     
     def clear_lost_connections(self) -> None:
@@ -155,6 +168,8 @@ class ConnectionManager:
         """
         for connection_uuid, connection in list(self.connections.items()):
             if not connection.is_connected():
+                if self.verbose:
+                    self.logger.debug(f"Connection@{connection_uuid} lost, removing from connection list.")
                 del self.connections[connection_uuid]
 
     def close(self) -> None:
@@ -192,10 +207,10 @@ class Server(mp.Process):
         except OSError:
             self.logger.debug(f"[{self.__class__.__name__}]: Could not bind to {self.address}:{self.socknum}, address already in use?")
             raise
-        self.connections = ConnectionManager()
+        self.connections = ConnectionManager(self.logger if self.verbose else None)
     
 
-    def sendto(self, connection_uuid: uuid.UUID, msg: bytes):
+    def sendto(self, connection_uuid: uuid.UUID, msg: MQTTMsg):
         """sends message to Connection specified by uuid
 
         :param connection_uuid: uuid of the Connection object the message will be sent to
@@ -209,7 +224,7 @@ class Server(mp.Process):
             self.logger.debug(f"[{self.__class__.__name__}]: Sending message to Connection@{connection_uuid}: {msg}")
         self.connections.clear_lost_connections()
         try:
-            self.connections.get_connection(connection_uuid).broker_output_queue.put(msg)
+            self.connections.get_connection(connection_uuid).broker_output_queue.put(pickle(msg))
             return 0
         except KeyError:
             if self.verbose:
@@ -255,11 +270,11 @@ class Server(mp.Process):
             except TimeoutError:
                 # pass broker messages
                 while not self.broker_outqueue.empty():
-                    broker_output = MQTTMsg.decode(self.broker_outqueue.get())
+                    broker_output = unpickle(self.broker_outqueue.get())
                     if broker_output.type != MQTTTypes.DISCONNECT:
                         if self.verbose:
                             self.logger.debug(f"[{self.__class__.__name__}]: Sending message from broker to Connection@{broker_output.connection_uuid}: {broker_output.stringify()}")
-                        self.sendto(broker_output.connection_uuid, broker_output.encode())
+                        self.sendto(broker_output.connection_uuid, broker_output)
                     else:
                         if self.verbose:
                             self.logger.debug(f"[{self.__class__.__name__}]: Removing disconnected Connection queue @{broker_output.connection_uuid}")
