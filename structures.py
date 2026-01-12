@@ -215,7 +215,7 @@ class MQTTMsg():
                 
             remaining_length.extend(byte.to_bytes())
 
-            if length == 0:
+            if length == 0 or len(remaining_length) >= 4:
                 break
         
         assembly_array.extend(remaining_length)
