@@ -65,58 +65,132 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
             memcpy(&messageBuffer[messageBufferIndex], &CONNECT(msg).keepAlive, sizeof(CONNECT(msg).keepAlive));
             messageBufferIndex += sizeof(CONNECT(msg).keepAlive);
 
-            // return total encoded length
-            *messageBufferEncodedLength = messageBufferIndex;
-            return OK;
             break;
+
         case CONNACK:
-            // Implement CONNACK message encoding
-            return OK;
+            // encode connect flags
+            messageBuffer[messageBufferIndex++] = CONNACK(msg).connectFlags;
+
+            // encode return code
+            messageBuffer[messageBufferIndex++] = CONNACK(msg).returnCode;
+
             break;
+
         case PUBLISH:
-            // Implement PUBLISH message encoding
-            return OK;
+            // encode topic length
+            if (strlen(PUBLISH(msg).topic) > 0xFFFF) {
+                return MQTT_MALFORMED_MESSAGE; // topic length exceeds maximum
+            }
+            messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(PUBLISH(msg).topic) & 0x0000FF00); // MSB
+            messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(PUBLISH(msg).topic) & 0x000000FF); // LSB
+
+            // encode topic
+            memcpy(&messageBuffer[messageBufferIndex], PUBLISH(msg).topic, strlen(PUBLISH(msg).topic));
+            messageBufferIndex += strlen(PUBLISH(msg).topic);
+
+            // encode packet ID
+            memcpy(&messageBuffer[messageBufferIndex], &PUBLISH(msg).packetId, sizeof(PUBLISH(msg).packetId));
+            messageBufferIndex += sizeof(PUBLISH(msg).packetId);
+
+            // encode property length (assuming zero becuz I have not implemented them (and don't plan to))
+            messageBuffer[messageBufferIndex++] = 0x00;
+
+            // encode payload
+            memcpy(&messageBuffer[messageBufferIndex], PUBLISH(msg).payload, msg->length - (messageBufferIndex - 1 - lengthEncodedBytes));
+            messageBufferIndex += msg->length - (messageBufferIndex - (uint8_t)messageBuffer);
+
             break;
+
         case PUBACK:
-            // Implement PUBACK message encoding
-            return OK;
+            // encode packet ID
+            memcpy(&messageBuffer[messageBufferIndex], &PUBACK(msg).packetId, sizeof(PUBACK(msg).packetId));
+            messageBufferIndex += sizeof(PUBACK(msg).packetId);
+
+            // encode reason code
+            messageBuffer[messageBufferIndex++] = PUBACK(msg).reasonCode;
+
             break;
+
         case SUBSCRIBE:
-            // Implement SUBSCRIBE message encoding
-            return OK;
+            // encode packet ID
+            msmcpy(&messageBuffer[messageBufferIndex], &SUBSCRIBE(msg).packetId, sizeof(SUBSCRIBE(msg).packetId));
+            messageBufferIndex += sizeof(SUBSCRIBE(msg).packetId);
+
+            // encode property length
+            messageBuffer[messageBufferIndex++] = 0x00; // again, not dealing with properties for now
+
+            // encode topic
+            if (strlen(SUBSCRIBE(msg).topic > 0xFFFF)) {
+                return MQTT_MALFORMED_MESSAGE;  // topic too long to encode
+            }
+            messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(SUBSCRIBE(msg).topic) & 0x0000FF00); // MSB
+            messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(SUBSCRIBE(msg).topic) & 0x000000FF); // LSB
+            memcpy(&messageBuffer[messageBufferIndex], SUBSCRIBE(msg).topic, strlen(SUBSCRIBE(msg).topic));
+            messageBufferIndex += strlen(SUBSCRIBE(msg).topic);
+
+            // encode subscription options
+            messageBuffer[messageBufferIndex++] = 0x00;  // not dealing with that for now
+
             break;
         case SUBACK:
-            // Implement SUBACK message encoding
-            return OK;
+            // encode packet ID
+            memcpy(&messageBuffer[messageBufferIndex], &SUBACK(msg).packetId, sizeof(SUBACK(msg).packetId));
+            messageBufferIndex += sizeof(SUBACK(msg).packetId);
+
+            // encode reason code
+            messageBuffer[messageBufferIndex++] = SUBACK(msg).reasonCode;
+
             break;
         case UNSUBSCRIBE:
-            // Implement UNSUBSCRIBE message encoding
-            return OK;
+            // encode packet ID
+            msmcpy(&messageBuffer[messageBufferIndex], &UNSUBSCRIBE(msg).packetId, sizeof(UNSUBSCRIBE(msg).packetId));
+            messageBufferIndex += sizeof(UNSUBSCRIBE(msg).packetId);
+
+            // encode property length
+            messageBuffer[messageBufferIndex++] = 0x00; // no properties
+
+            // encode topic
+            if (strlen(UNSUBSCRIBE(msg).topic > 0xFFFF)) {
+                return MQTT_MALFORMED_MESSAGE;  // topic too long to encode
+            }
+            messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(UNSUBSCRIBE(msg).topic) & 0x0000FF00); // MSB
+            messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(UNSUBSCRIBE(msg).topic) & 0x000000FF); // LSB
+            memcpy(&messageBuffer[messageBufferIndex], UNSUBSCRIBE(msg).topic, strlen(UNSUBSCRIBE(msg).topic));
+            messageBufferIndex += strlen(UNSUBSCRIBE(msg).topic);
+
             break;
         case UNSUBACK:
-            // Implement UNSUBACK message encoding
-            return OK;
+            // encode packet ID
+            memcpy(&messageBuffer[messageBufferIndex], &UNSUBACK(msg).packetId, sizeof(UNSUBACK(msg).packetId));
+            messageBufferIndex += sizeof(UNSUBACK(msg).packetId);
+
+            // encode reason code
+            messageBuffer[messageBufferIndex++] = UNSUBACK(msg).reasonCode;
+
             break;
         case PINGREQ:
-            // Implement PINGREQ message encoding
-            return OK;
+            // Implement PINGREQ message encoding, otherwise known as do absolutely jack
             break;
         case PINGRESP:
-            // Implement PINGRESP message encoding
-            return OK;
+            // Implement PINGRESP message encoding, otherwise known as do absolutely jack again
             break;
         case DISCONNECT:
-            // Implement DISCONNECT message encoding
-            return OK;
+            // encode reason code
+            messageBuffer[messageBufferIndex++] = DISCONNECT(msg).reasonCode;
+
             break;
         case AUTH:
-            // Implement AUTH message encoding
-            return OK;
+            // encode reason code
+            messageBuffer[messageBufferIndex++] = AUTH(msg).reasonCode;
+
             break;
         default:
+            // ya done fucked it somehow
             return MQTT_MALFORMED_MESSAGE;
-            break;
     }
+    // return total encoded length
+    *messageBufferEncodedLength = messageBufferIndex;
+    return OK;
 }
 
 int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg* msg) {
