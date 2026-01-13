@@ -21,6 +21,23 @@ int encodeLength(uint64_t length, uint8_t* buffer, uint64_t* encodedBytes) {
     return OK;
 }
 
+int decodeLength(uint64_t* length, uint8_t* buffer) {
+    uint64_t calculatedLength = 0;
+    int iter = 0;
+    uint8_t byte = 0;
+    do {
+        // decode
+        iter++;
+        if (iter > 4) {
+            // malformed message
+            return MQTT_MALFORMED_MESSAGE;
+        }
+    } while (byte & 0x80 > 0);
+    
+    *length = calculatedLength;
+    return OK;
+}
+
 
 /* encode the provided MQTTMsg into provided buffer according to MQTT 5.0 spec (almost) */
 int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferEncodedLength) {
@@ -194,5 +211,45 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
 }
 
 int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg* msg) {
-    return MISC_ERROR;  // not implemented yet
+    int messageBufferIndex = 0;
+    uint8_t decodedType = messageBuffer[messageBufferIndex++];
+
+    // check if decoded type is proper MQTT message type
+    switch (decodedType){
+        case CONNECT:
+            break;
+        case CONNACK:
+            break;
+        case PUBLISH:
+            break;
+        case PUBACK:
+            break;
+        case SUBSCRIBE:
+            break;
+        case SUBACK:
+            break;
+        case UNSUBSCRIBE:
+            break;
+        case UNSUBACK:
+            break;
+        case PINGREQ:
+            break;
+        case PINGRESP:
+            break;
+        case DISCONNECT:
+            break;
+        case AUTH:
+            break;
+        default:
+            if (decodedType & 0xF0 == PUBLISH & 0xF0){
+                // handle weird publish flags, for now just die on QoS 2 and ignore the rest
+                if (decodedType & 0x06 == 6) return MQTT_MALFORMED_MESSAGE;
+                else decodedType = PUBLISH;
+            } 
+            return MQTT_MALFORMED_MESSAGE;
+    }
+
+    // decode remaining length
+
+    return OK;
 }
