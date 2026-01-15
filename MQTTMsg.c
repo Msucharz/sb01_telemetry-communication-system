@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* encode the remaining length according to MQTT 5.0 spec */
+/* encode the remaining length of an MQTT message according to MQTT 5.0 spec */
 int encodeLength(uint64_t length, uint8_t* buffer, uint64_t* encodedBytes) {
     uint8_t index = 0;
     do {
@@ -22,6 +22,7 @@ int encodeLength(uint64_t length, uint8_t* buffer, uint64_t* encodedBytes) {
     return OK;
 }
 
+/* decode the remaining length of an MQTT message, store it into 'length', and store the amount of bytes the length occupied into 'decodedBytes'*/
 int decodeLength(uint64_t* length, uint8_t* buffer, uint8_t* decodedBytes) {
     uint64_t calculatedLength = 0;
     int mult = 1;
@@ -74,8 +75,8 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
             // encode protocol name into miscBuffer
             messageBuffer[messageBufferIndex++] = 0x00; // MSB length of protocol name
             messageBuffer[messageBufferIndex++] = 0x04; // LSB length of protocol name
-            memcpy(&messageBuffer[messageBufferIndex], CONNECT(msg).protocolName, 4);
-            messageBufferIndex += strlen(CONNECT(msg).protocolName);
+            memcpy(&messageBuffer[messageBufferIndex], "MQTT", 4);
+            messageBufferIndex += 4;
 
             // encode protocol level
             messageBuffer[messageBufferIndex++] = CONNECT(msg).protocolLevel;
@@ -216,7 +217,7 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
 }
 
 
-
+/* decode an MQTT message from 'messageBuffer' into an MQTTMsg struct*/
 int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg* msg) {
     int messageBufferIndex = 0;
     int exitcode = 0;
@@ -249,12 +250,11 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
         case AUTH:
             break;
         default:
-            if (decodedType & 0xF0 == PUBLISH & 0xF0){
-                // handle weird publish flags, for now just die on QoS 2 and ignore the rest
-                if (decodedType & 0x06 == 6) return MQTT_MALFORMED_MESSAGE;
-                else decodedType = PUBLISH;
-            } 
-            return MQTT_MALFORMED_MESSAGE;
+            if (decodedType == 0x50 || decodedType == 0x62 || decodedType == 0x70 || decodedType & 0xF0 == PUBLISH){
+                // packet PUBREC, PUBREL or PUBCOMP, QoS 2 not supported
+                return UNSUPPORTED_QOS;
+            }
+            else return MQTT_MALFORMED_MESSAGE;
     }
     msg->type = decodedType;
 
@@ -274,7 +274,42 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
     switch (msg->type)
     {
     case CONNECT:
-        /* code */
+        // check that protocol name is 'MQTT'
+        uint8_t protocolNameLength = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
+        if (protocolNameLength != 4){
+            // should be 4 for the string 'MQTT'
+            return MQTT_MALFORMED_MESSAGE;
+        }
+        uint8_t* protocolNameBuf = (uint8_t*)malloc(protocolNameLength);
+        memcpy(messageBuffer[messageBufferIndex], protocolNameBuf, protocolNameLength);
+        messageBufferIndex += protocolNameLength;
+        if (strcmp(protocolNameBuf, "MQTT") != 0){
+            // malformed protocol name, yeet
+            free(protocolNameBuf);
+            return MQTT_MALFORMED_MESSAGE;
+        }
+        free(protocolNameBuf);
+
+        // check protocol version
+        uint8_t protocolVersion = messageBuffer[messageBufferIndex++];
+        if (protocolVersion != 5){
+            // protocol version not supported
+            return UNSUPPORTED_PROTOCOL_VERSION;
+        }
+        CONNECT(msg).protocolLevel = protocolVersion;
+
+        // check connect flags
+        uint8_t connectFlags = messageBuffer[messageBufferIndex++];
+        if (connectFlags != 0x02) {
+            // only support clean start, no will, no connect auth
+            return UNSUPPORTED_CF;
+        }
+        CONNECT(msg).connectFlags = connectFlags;
+
+        // import keepalive stats
+        uint16_t keepalive = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
+        CONNECT(msg).keepAlive = keepalive;
+    
         break;
     case CONNACK:
         /* code */

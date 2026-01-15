@@ -4,6 +4,10 @@
 #define OK 0
 #define MQTT_MALFORMED_MESSAGE 1
 #define MISC_ERROR -1
+#define UNSUPPORTED_QOS 2
+#define UNSUPPORTED_CF 3
+#define UNSUPPORTED_PROTOCOL_VERSION 4
+#define UNSUPPORTED_REASON_CODE 5
 
 #define CONNECT(msg) msg->MQTTMsgUnion.CONNECT
 #define CONNACK(msg) msg->MQTTMsgUnion.CONNACK
@@ -38,7 +42,6 @@ typedef struct MQTTMsg {
     uint64_t length;        // Length of the remaining message
     union {
         struct {
-            char* protocolName;
             uint8_t protocolLevel;
             uint8_t connectFlags;
             uint16_t keepAlive;
