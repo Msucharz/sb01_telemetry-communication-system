@@ -1,5 +1,6 @@
 #include "MQTTClient.h"
-#include <memory.h>
+#include <stdlib.h>
+#include <string.h>
 
 /* encode the remaining length according to MQTT 5.0 spec */
 int encodeLength(uint64_t length, uint8_t* buffer, uint64_t* encodedBytes) {
@@ -21,20 +22,24 @@ int encodeLength(uint64_t length, uint8_t* buffer, uint64_t* encodedBytes) {
     return OK;
 }
 
-int decodeLength(uint64_t* length, uint8_t* buffer) {
+int decodeLength(uint64_t* length, uint8_t* buffer, uint8_t* decodedBytes) {
     uint64_t calculatedLength = 0;
+    int mult = 1;
     int iter = 0;
     uint8_t byte = 0;
     do {
-        // decode
+        byte = buffer[iter];
+        calculatedLength += (byte & 0x7F) * mult;
+        mult *= 128;
         iter++;
         if (iter > 4) {
             // malformed message
             return MQTT_MALFORMED_MESSAGE;
         }
-    } while (byte & 0x80 > 0);
-    
+    } while (byte & 0x80);
+
     *length = calculatedLength;
+    *decodedBytes = iter;
     return OK;
 }
 
@@ -42,7 +47,7 @@ int decodeLength(uint64_t* length, uint8_t* buffer) {
 /* encode the provided MQTTMsg into provided buffer according to MQTT 5.0 spec (almost) */
 int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferEncodedLength) {
     uint64_t lengthEncodedBytes = 0;
-    uint8_t* lengthBuffer = (uint8_t)malloc(4);
+    uint8_t* lengthBuffer = (uint8_t*)malloc(4);
     int exitcode = 0;
     int messageBufferIndex = 0;
     if (lengthBuffer == NULL) {
@@ -114,7 +119,7 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
 
             // encode payload
             memcpy(&messageBuffer[messageBufferIndex], PUBLISH(msg).payload, msg->length - (messageBufferIndex - 1 - lengthEncodedBytes));
-            messageBufferIndex += msg->length - (messageBufferIndex - (uint8_t)messageBuffer);
+            messageBufferIndex += msg->length - (messageBufferIndex - 1 - lengthEncodedBytes);
 
             break;
 
@@ -130,14 +135,14 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
 
         case SUBSCRIBE:
             // encode packet ID
-            msmcpy(&messageBuffer[messageBufferIndex], &SUBSCRIBE(msg).packetId, sizeof(SUBSCRIBE(msg).packetId));
+            memcpy(&messageBuffer[messageBufferIndex], &SUBSCRIBE(msg).packetId, sizeof(SUBSCRIBE(msg).packetId));
             messageBufferIndex += sizeof(SUBSCRIBE(msg).packetId);
 
             // encode property length
             messageBuffer[messageBufferIndex++] = 0x00; // again, not dealing with properties for now
 
             // encode topic
-            if (strlen(SUBSCRIBE(msg).topic > 0xFFFF)) {
+            if (strlen(SUBSCRIBE(msg).topic) > 0xFFFF) {
                 return MQTT_MALFORMED_MESSAGE;  // topic too long to encode
             }
             messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(SUBSCRIBE(msg).topic) & 0x0000FF00); // MSB
@@ -160,14 +165,14 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
             break;
         case UNSUBSCRIBE:
             // encode packet ID
-            msmcpy(&messageBuffer[messageBufferIndex], &UNSUBSCRIBE(msg).packetId, sizeof(UNSUBSCRIBE(msg).packetId));
+            memcpy(&messageBuffer[messageBufferIndex], &UNSUBSCRIBE(msg).packetId, sizeof(UNSUBSCRIBE(msg).packetId));
             messageBufferIndex += sizeof(UNSUBSCRIBE(msg).packetId);
 
             // encode property length
             messageBuffer[messageBufferIndex++] = 0x00; // no properties
 
             // encode topic
-            if (strlen(UNSUBSCRIBE(msg).topic > 0xFFFF)) {
+            if (strlen(UNSUBSCRIBE(msg).topic) > 0xFFFF) {
                 return MQTT_MALFORMED_MESSAGE;  // topic too long to encode
             }
             messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(UNSUBSCRIBE(msg).topic) & 0x0000FF00); // MSB
@@ -210,8 +215,11 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
     return OK;
 }
 
+
+
 int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg* msg) {
     int messageBufferIndex = 0;
+    int exitcode = 0;
     uint8_t decodedType = messageBuffer[messageBufferIndex++];
 
     // check if decoded type is proper MQTT message type
@@ -248,8 +256,63 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
             } 
             return MQTT_MALFORMED_MESSAGE;
     }
+    msg->type = decodedType;
 
     // decode remaining length
+    uint8_t* lengthBuffer = (uint8_t)calloc(4, sizeof(uint8_t));
+    memcpy(messageBuffer[messageBufferIndex], lengthBuffer, 4);
+    uint64_t decodedLength = 0;
+    uint8_t decodedBytes = 0;
+    exitcode = decodeLength(&decodedLength, lengthBuffer, decodedBytes);
+    if (exitcode) {
+        // malformed MQTT message
+        return MQTT_MALFORMED_MESSAGE;
+    }
+    messageBufferIndex += decodedBytes;
+
+    // decode the rest of the message depending on type
+    switch (msg->type)
+    {
+    case CONNECT:
+        /* code */
+        break;
+    case CONNACK:
+        /* code */
+        break;
+    case PUBLISH:
+        /* code */
+        break;
+    case PUBACK:        
+        /* code */
+        break;
+    case SUBSCRIBE:
+        /* code */
+        break;
+    case SUBACK:
+        /* code */
+        break;
+    case UNSUBSCRIBE:
+        /* code */
+        break;
+    case UNSUBACK:
+        /* code */
+        break;
+    case PINGREQ:
+        /* code */
+        break;
+    case PINGRESP:
+        /* code */
+        break;
+    case DISCONNECT:
+        /* code */
+        break;
+    case AUTH:
+        /* code */
+        break;
+    default:
+        // technically can't happen but you just never know
+        return MISC_ERROR;
+    }
 
     return OK;
 }
