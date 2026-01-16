@@ -91,8 +91,8 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
             break;
 
         case CONNACK:
-            // encode connect flags
-            messageBuffer[messageBufferIndex++] = CONNACK(msg).connectFlags;
+            // encode connection acknowledgement flags
+            messageBuffer[messageBufferIndex++] = CONNACK(msg).connackFlags;
 
             // encode return code
             messageBuffer[messageBufferIndex++] = CONNACK(msg).returnCode;
@@ -269,6 +269,7 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
         return MQTT_MALFORMED_MESSAGE;
     }
     messageBufferIndex += decodedBytes;
+    msg->length = decodedLength;
 
     // decode the rest of the message depending on type
     switch (msg->type)
@@ -290,21 +291,11 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
         }
         free(protocolNameBuf);
 
-        // check protocol version
-        uint8_t protocolVersion = messageBuffer[messageBufferIndex++];
-        if (protocolVersion != 5){
-            // protocol version not supported
-            return UNSUPPORTED_PROTOCOL_VERSION;
-        }
-        CONNECT(msg).protocolLevel = protocolVersion;
+        // decode protocol version
+        CONNECT(msg).protocolLevel = messageBuffer[messageBufferIndex++];
 
-        // check connect flags
-        uint8_t connectFlags = messageBuffer[messageBufferIndex++];
-        if (connectFlags != 0x02) {
-            // only support clean start, no will, no connect auth
-            return UNSUPPORTED_CF;
-        }
-        CONNECT(msg).connectFlags = connectFlags;
+        // decode connect flags
+        CONNECT(msg).connectFlags = messageBuffer[messageBufferIndex++];
 
         // import keepalive stats
         uint16_t keepalive = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
@@ -312,13 +303,37 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
     
         break;
     case CONNACK:
-        /* code */
+        // decode connection acknowledgement flagg
+        CONNACK(msg).connackFlags = messageBuffer[messageBufferIndex++];
+
+        // decode reason code
+        CONNACK(msg).returnCode = messageBuffer[messageBufferIndex++];
+        
         break;
     case PUBLISH:
-        /* code */
+        // decode topic
+        uint16_t topicLength = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
+        memcpy(messageBuffer[messageBufferIndex], PUBLISH(msg).topic, topicLength);
+        messageBufferIndex += topicLength;
+
+        // decode packet ID
+        PUBLISH(msg).packetId = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
+
+        // remove property length, unused here
+        messageBufferIndex++;
+
+        // decode data
+        memcpy(messageBuffer, PUBLISH(msg).payload, (decodedLength + decodedBytes + 1 - messageBufferIndex));
+        messageBufferIndex += (decodedLength + decodedBytes + 1 - messageBufferIndex);
+
         break;
     case PUBACK:        
-        /* code */
+        // decode packet id
+        PUBACK(msg).packetId = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
+
+        // decode reason code
+        PUBACK(msg).reasonCode = messageBuffer[messageBufferIndex++];
+
         break;
     case SUBSCRIBE:
         /* code */
@@ -350,4 +365,11 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
     }
 
     return OK;
+}
+
+/* calculate the remaining length of an MQTT message and store into 'length'*/
+int calculateRemainingLength(MQTTMsg* msg, uint64_t* length){
+    // not implemented yet
+    return MISC_ERROR;
+
 }

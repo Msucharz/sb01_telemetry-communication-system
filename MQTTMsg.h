@@ -49,7 +49,7 @@ typedef struct MQTTMsg {
         } CONNECT;
 
         struct {
-            uint8_t connectFlags;
+            uint8_t connackFlags;
             uint8_t returnCode;
             // other fields specific to CONNACK message
         } CONNACK;
