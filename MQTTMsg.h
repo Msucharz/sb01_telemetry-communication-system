@@ -12,6 +12,9 @@
 #define UNSUPPORTED_PROTOCOL_VERSION 5
 #define UNSUPPORTED_REASON_CODE 6
 
+#define MAX_TOPIC_LENGTH 256
+#define MAX_PAYLOAD_SIZE 256
+
 #define CONNECT(msg) msg->MQTTMsgUnion.CONNECT
 #define CONNACK(msg) msg->MQTTMsgUnion.CONNACK
 #define PUBLISH(msg) msg->MQTTMsgUnion.PUBLISH
@@ -58,9 +61,9 @@ typedef struct MQTTMsg {
         } CONNACK;
 
         struct {
-            char* topic;
+            char topic[MAX_TOPIC_LENGTH];
             uint16_t packetId;
-            uint8_t* payload;
+            uint8_t* payload[MAX_PAYLOAD_SIZE];
             uint64_t payloadSize;  // payload needs to have a specified size, because it is not terminated in any verifiable way
             // other fields specific to PUBLISH message
         } PUBLISH;
@@ -73,7 +76,7 @@ typedef struct MQTTMsg {
 
         struct {
             uint16_t packetId;
-            char* topic;
+            char topic[MAX_TOPIC_LENGTH];
             // other fields specific to SUBSCRIBE message
         } SUBSCRIBE;
 
@@ -85,7 +88,7 @@ typedef struct MQTTMsg {
 
         struct {
             uint16_t packetId;
-            char* topic;
+            char topic[MAX_TOPIC_LENGTH];
             // other fields specific to UNSUBSCRIBE message
         } UNSUBSCRIBE;
 
@@ -106,9 +109,15 @@ typedef struct MQTTMsg {
         } AUTH;
 
         // Additional MQTT message types can be added here
-
-        uint8_t raw[4096];  // Raw byte array for generic access
     } MQTTMsgUnion;
 } MQTTMsg;
+
+// forward function definitions:
+
+int encodeLength(uint64_t length, uint8_t* buffer, uint64_t* encodedBytes);
+int decodeLength(uint64_t* length, uint8_t* buffer, uint8_t* decodedBytes);
+int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferEncodedLength);
+int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg* msg);
+int calculateRemainingLength(MQTTMsg* msg, uint64_t* length);
 
 #endif 
