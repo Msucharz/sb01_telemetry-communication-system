@@ -2,12 +2,15 @@
 #define MQTTMSG_H
 #include <stdint.h>
 #define OK 0
-#define MQTT_MALFORMED_MESSAGE 1
+/* message does not conform to MQTT standard*/
+#define MALFORMED_MQTT_MESSAGE 1
+/* non-MQTT-related error */
 #define MISC_ERROR -1
-#define UNSUPPORTED_QOS 2
-#define UNSUPPORTED_CF 3
-#define UNSUPPORTED_PROTOCOL_VERSION 4
-#define UNSUPPORTED_REASON_CODE 5
+#define UNSUPPORTED_MESSAGE_TYPE 2
+#define UNSUPPORTED_QOS 3
+#define UNSUPPORTED_CF 4
+#define UNSUPPORTED_PROTOCOL_VERSION 5
+#define UNSUPPORTED_REASON_CODE 6
 
 #define CONNECT(msg) msg->MQTTMsgUnion.CONNECT
 #define CONNACK(msg) msg->MQTTMsgUnion.CONNACK
@@ -58,6 +61,7 @@ typedef struct MQTTMsg {
             char* topic;
             uint16_t packetId;
             uint8_t* payload;
+            uint64_t payloadSize;  // payload needs to have a specified size, because it is not terminated in any verifiable way
             // other fields specific to PUBLISH message
         } PUBLISH;
 

@@ -15,7 +15,7 @@ int encodeLength(uint64_t length, uint8_t* buffer, uint64_t* encodedBytes) {
     } while (length > 0 && index < 4);  // MQTT length encoding uses up to 4 bytes
 
     if (length > 0) {
-        return MQTT_MALFORMED_MESSAGE;  // Length too large to encode
+        return MALFORMED_MQTT_MESSAGE;  // Length too large to encode
     }
 
     *encodedBytes = index;
@@ -35,7 +35,7 @@ int decodeLength(uint64_t* length, uint8_t* buffer, uint8_t* decodedBytes) {
         iter++;
         if (iter > 4) {
             // malformed message
-            return MQTT_MALFORMED_MESSAGE;
+            return MALFORMED_MQTT_MESSAGE;
         }
     } while (byte & 0x80);
 
@@ -102,7 +102,7 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
         case PUBLISH:
             // encode topic length
             if (strlen(PUBLISH(msg).topic) > 0xFFFF) {
-                return MQTT_MALFORMED_MESSAGE; // topic length exceeds maximum
+                return MALFORMED_MQTT_MESSAGE; // topic length exceeds maximum
             }
             messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(PUBLISH(msg).topic) & 0x0000FF00); // MSB
             messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(PUBLISH(msg).topic) & 0x000000FF); // LSB
@@ -144,7 +144,7 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
 
             // encode topic
             if (strlen(SUBSCRIBE(msg).topic) > 0xFFFF) {
-                return MQTT_MALFORMED_MESSAGE;  // topic too long to encode
+                return MALFORMED_MQTT_MESSAGE;  // topic too long to encode
             }
             messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(SUBSCRIBE(msg).topic) & 0x0000FF00); // MSB
             messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(SUBSCRIBE(msg).topic) & 0x000000FF); // LSB
@@ -174,7 +174,7 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
 
             // encode topic
             if (strlen(UNSUBSCRIBE(msg).topic) > 0xFFFF) {
-                return MQTT_MALFORMED_MESSAGE;  // topic too long to encode
+                return MALFORMED_MQTT_MESSAGE;  // topic too long to encode
             }
             messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(UNSUBSCRIBE(msg).topic) & 0x0000FF00); // MSB
             messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(UNSUBSCRIBE(msg).topic) & 0x000000FF); // LSB
@@ -209,7 +209,7 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
             break;
         default:
             // ya done fucked it somehow
-            return MQTT_MALFORMED_MESSAGE;
+            return UNSUPPORTED_MESSAGE_TYPE;
     }
     // return total encoded length
     *messageBufferEncodedLength = messageBufferIndex;
@@ -250,23 +250,27 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
         case AUTH:
             break;
         default:
-            if (decodedType == 0x50 || decodedType == 0x62 || decodedType == 0x70 || decodedType & 0xF0 == PUBLISH){
-                // packet PUBREC, PUBREL or PUBCOMP, QoS 2 not supported
+            if (decodedType == 0x50 || decodedType == 0x62 || decodedType == 0x70){
+                // packets PUBREC, PUBREL or PUBCOMP not supported
+                return UNSUPPORTED_MESSAGE_TYPE;
+            }
+            else if (decodedType & 0xF0 == PUBLISH){
+                // QoS 2 not supported
                 return UNSUPPORTED_QOS;
             }
-            else return MQTT_MALFORMED_MESSAGE;
+            else return MALFORMED_MQTT_MESSAGE;
     }
     msg->type = decodedType;
 
     // decode remaining length
     uint8_t* lengthBuffer = (uint8_t)calloc(4, sizeof(uint8_t));
-    memcpy(messageBuffer[messageBufferIndex], lengthBuffer, 4);
+    memcpy(lengthBuffer, messageBuffer[messageBufferIndex], 4);
     uint64_t decodedLength = 0;
     uint8_t decodedBytes = 0;
     exitcode = decodeLength(&decodedLength, lengthBuffer, decodedBytes);
     if (exitcode) {
         // malformed MQTT message
-        return MQTT_MALFORMED_MESSAGE;
+        return MALFORMED_MQTT_MESSAGE;
     }
     messageBufferIndex += decodedBytes;
     msg->length = decodedLength;
@@ -279,15 +283,15 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
         uint8_t protocolNameLength = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
         if (protocolNameLength != 4){
             // should be 4 for the string 'MQTT'
-            return MQTT_MALFORMED_MESSAGE;
+            return MALFORMED_MQTT_MESSAGE;
         }
         uint8_t* protocolNameBuf = (uint8_t*)malloc(protocolNameLength);
-        memcpy(messageBuffer[messageBufferIndex], protocolNameBuf, protocolNameLength);
+        memcpy(protocolNameBuf, messageBuffer[messageBufferIndex], protocolNameLength);
         messageBufferIndex += protocolNameLength;
         if (strcmp(protocolNameBuf, "MQTT") != 0){
             // malformed protocol name, yeet
             free(protocolNameBuf);
-            return MQTT_MALFORMED_MESSAGE;
+            return MALFORMED_MQTT_MESSAGE;
         }
         free(protocolNameBuf);
 
@@ -313,7 +317,7 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
     case PUBLISH:
         // decode topic
         uint16_t topicLength = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
-        memcpy(messageBuffer[messageBufferIndex], PUBLISH(msg).topic, topicLength);
+        memcpy(PUBLISH(msg).topic, messageBuffer[messageBufferIndex], topicLength);
         messageBufferIndex += topicLength;
 
         // decode packet ID
@@ -323,7 +327,7 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
         messageBufferIndex++;
 
         // decode data
-        memcpy(messageBuffer, PUBLISH(msg).payload, (decodedLength + decodedBytes + 1 - messageBufferIndex));
+        memcpy(PUBLISH(msg).payload, messageBuffer[messageBufferIndex], (decodedLength + decodedBytes + 1 - messageBufferIndex));
         messageBufferIndex += (decodedLength + decodedBytes + 1 - messageBufferIndex);
 
         break;
@@ -336,32 +340,69 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
 
         break;
     case SUBSCRIBE:
-        /* code */
+        // decode packet ID
+        SUBSCRIBE(msg).packetId = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
+
+        // skip property length byte (0x00)
+        messageBufferIndex++;
+
+        // decode topic
+        uint16_t topicLength = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
+        memcpy(SUBSCRIBE(msg).topic, messageBuffer[messageBufferIndex], topicLength);
+        messageBufferIndex += topicLength;
+
+        // ignore topic flags
+        messageBufferIndex++;
+
         break;
     case SUBACK:
-        /* code */
+        // decode packet ID
+        SUBACK(msg).packetId = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
+
+        // decode reason code
+        SUBACK(msg).reasonCode = messageBuffer[messageBufferIndex++];
+
         break;
     case UNSUBSCRIBE:
-        /* code */
+        // decode packet ID
+        UNSUBSCRIBE(msg).packetId = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
+
+        // skip property length byte (0x00)
+        messageBufferIndex++;
+
+        // decode topic
+        uint16_t topicLength = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
+        memcpy(UNSUBSCRIBE(msg).topic, messageBuffer[messageBufferIndex], topicLength);
+        messageBufferIndex += topicLength;
+
         break;
     case UNSUBACK:
-        /* code */
+        // decode packet ID
+        UNSUBACK(msg).packetId = messageBuffer[messageBufferIndex++]*128 + messageBuffer[messageBufferIndex++];
+
+        // decode reason code
+        UNSUBACK(msg).reasonCode = messageBuffer[messageBufferIndex++];
+
         break;
     case PINGREQ:
-        /* code */
+        // nothing else to decode
         break;
     case PINGRESP:
-        /* code */
+        // nothing else to decode
         break;
     case DISCONNECT:
-        /* code */
+        // decode reason code
+        DISCONNECT(msg).reasonCode = messageBuffer[messageBufferIndex++];
+
         break;
     case AUTH:
-        /* code */
+        // decode reason code
+        AUTH(msg).reasonCode = messageBuffer[messageBufferIndex++];
+
         break;
     default:
-        // technically can't happen but you just never know
-        return MISC_ERROR;
+        // unsupported message type
+        return UNSUPPORTED_MESSAGE_TYPE;
     }
 
     return OK;
@@ -369,7 +410,46 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
 
 /* calculate the remaining length of an MQTT message and store into 'length'*/
 int calculateRemainingLength(MQTTMsg* msg, uint64_t* length){
-    // not implemented yet
-    return MISC_ERROR;
-
+    switch (msg->type)
+    {
+    case CONNECT:
+        // static length
+        *length = 10;
+        break;
+    case CONNACK:
+        // static length
+        *length = 2;
+    case PUBLISH:
+        // topic size, topic, packet id, property length, payload
+        *length = 2 + strlen(PUBLISH(msg).topic) + 2 + 1 + PUBLISH(msg).payloadSize;
+    case PUBACK:
+        // static length
+        *length = 3;
+    case SUBSCRIBE:
+        // packet id, property length, topic size, topic, topic flags
+        *length = 3 + 2 + strlen(SUBSCRIBE(msg).topic) + 1;
+    case SUBACK:
+        // static length
+        *length = 3;
+    case UNSUBSCRIBE:
+        // packet id, property length, topic size, topic
+        *length = 3 + 2 + strlen(UNSUBSCRIBE(msg).topic);
+    case UNSUBACK:
+        // static length
+        *length = 3;
+    case PINGREQ:
+        *length = 0;
+    case PINGRESP:
+        *length = 0;
+    case DISCONNECT:
+        // static length
+        *length = 1;
+    case AUTH:
+        // static length
+        *length = 1;
+    default:
+        // unsupported message type probably, or someone forgot to set message type
+        return UNSUPPORTED_MESSAGE_TYPE;
+    }
+    return OK;
 }
