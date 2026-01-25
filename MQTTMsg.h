@@ -2,8 +2,10 @@
 #define MQTTMSG_H
 #include <stdint.h>
 #define OK 0
+
 /* message does not conform to MQTT standard*/
 #define MALFORMED_MQTT_MESSAGE 1
+
 /* non-MQTT-related error */
 #define MISC_ERROR -1
 #define UNSUPPORTED_MESSAGE_TYPE 2
