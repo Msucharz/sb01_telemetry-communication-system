@@ -330,6 +330,7 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
 
         // decode data
         memcpy(PUBLISH(msg).payload, &messageBuffer[messageBufferIndex], (decodedLength + decodedBytes + 1 - messageBufferIndex));
+        PUBLISH(msg).payloadSize = (decodedLength + decodedBytes + 1 - messageBufferIndex);
         messageBufferIndex += (decodedLength + decodedBytes + 1 - messageBufferIndex);
 
         break;
@@ -465,4 +466,8 @@ int calculateRemainingLength(MQTTMsg* msg, uint64_t* length){
         return UNSUPPORTED_MESSAGE_TYPE;
     }
     return OK;
+}
+
+int validateACK(MQTTMsg* msg){
+    return OK; // placeholder function for when (or more likely if) the client is capable of handling nonzero reason codes
 }

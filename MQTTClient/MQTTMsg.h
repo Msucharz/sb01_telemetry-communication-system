@@ -2,18 +2,6 @@
 #define MQTTMSG_H
 #include <stdint.h>
 #include "MQTTConfig.h"
-#define OK 0
-
-/* message does not conform to MQTT standard*/
-#define MALFORMED_MQTT_MESSAGE 1
-
-/* non-MQTT-related error */
-#define MISC_ERROR -1
-#define UNSUPPORTED_MESSAGE_TYPE 2
-#define UNSUPPORTED_QOS 3
-#define UNSUPPORTED_CF 4
-#define UNSUPPORTED_PROTOCOL_VERSION 5
-#define UNSUPPORTED_REASON_CODE 6
 
 #define CONNECT(msg) msg->MQTTMsgUnion.CONNECT
 #define CONNACK(msg) msg->MQTTMsgUnion.CONNACK
@@ -62,8 +50,8 @@ typedef struct MQTTMsg {
 
         struct {
             char topic[MAX_TOPIC_LENGTH];
+            uint8_t payload[MAX_PAYLOAD_SIZE];
             uint16_t packetId;
-            uint8_t* payload[MAX_PAYLOAD_SIZE];
             uint64_t payloadSize;  // payload needs to have a specified size, because it is not terminated in any verifiable way
             // other fields specific to PUBLISH message
         } PUBLISH;
@@ -75,8 +63,8 @@ typedef struct MQTTMsg {
         } PUBACK;
 
         struct {
-            uint16_t packetId;
             char topic[MAX_TOPIC_LENGTH];
+            uint16_t packetId;
             // other fields specific to SUBSCRIBE message
         } SUBSCRIBE;
 
@@ -87,8 +75,8 @@ typedef struct MQTTMsg {
         } SUBACK;
 
         struct {
-            uint16_t packetId;
             char topic[MAX_TOPIC_LENGTH];
+            uint16_t packetId;
             // other fields specific to UNSUBSCRIBE message
         } UNSUBSCRIBE;
 
@@ -118,6 +106,7 @@ int encodeLength(uint64_t length, uint8_t* buffer, uint64_t* encodedBytes);
 int decodeLength(uint64_t* length, uint8_t* buffer, uint8_t* decodedBytes);
 int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferEncodedLength);
 int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg* msg);
+int validateACK(MQTTMsg* msg);
 int calculateRemainingLength(MQTTMsg* msg, uint64_t* length);
 
 #endif 

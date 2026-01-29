@@ -3,34 +3,43 @@
 #include "MQTTMsg.h"
 #include "MQTTConfig.h"
 #include <stdint.h>
+
+// packet ID storage
+extern PacketIDsInUse[MAX_UNIQUE_PACKET_IDS];
+
+
 // data passing structures
 
 
  /* @brief struct for passing arguments to subscriber threads
   * @param topic the topic that the subscriber will listen to
   * @param callback a function that will be called with the PUBLISH payload as argument after each recieved PUBLISH packet
+  * @param socket a ready and open socket handle connected to the broker. This needs to be passed as argument to avoid problems with socket definition on different platforms
   * @param mutex a semaphore synchronization primitive of the user's choice
   * @param pause another semaphore. Lock to safely pause subscriber callback execution
   */
 typedef struct SubscriberArgs {
     char* topic;
-    void* (*callback)(uint8_t* bytes);
-    void* mutex;
-    void* pause;
+    void* (*callback)(uint8_t* bytes, uint64_t bufsize);
+    u_def_socket socket;
+    u_def_semaphore mutex;
+    u_def_semaphore pause;
 } SubscriberArgs;
 
 
  /* @brief struct for passing arguments to publisher threads
   * @param topic the topic that the publisher will publish on
   * @param data a container for passing data to publisher thread
+  * @param socket a ready and open socket handle connected to the broker. This needs to be passed as argument to avoid problems with socket definition on different platforms
   * @param mutex a semaphore synchronization primitive of the user's choice
   * @param pause another semaphore. Lock to safely pause publisher loop execution
   */
 typedef struct PublisherArgs {
     char* topic;
     void* data;
-    void* mutex;
-    void* pause;
+    u_def_socket socket;
+    u_def_semaphore mutex;
+    u_def_semaphore pause;
 } PublisherArgs;
 
 
