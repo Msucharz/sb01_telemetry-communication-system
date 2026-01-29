@@ -1,6 +1,7 @@
 #ifndef MQTTCLIENT_H
 #define MQTTCLIENT_H
 #include "MQTTMsg.h"
+#include "MQTTConfig.h"
 #include <stdint.h>
 // data passing structures
 
@@ -10,16 +11,12 @@
   * @param callback a function that will be called with the PUBLISH payload as argument after each recieved PUBLISH packet
   * @param mutex a semaphore synchronization primitive of the user's choice
   * @param pause another semaphore. Lock to safely pause subscriber callback execution
-  * @param P a function that will be called on 'semaphore' to lock it
-  * @param V a function that will be called on 'semaphore' to unlock it
   */
 typedef struct SubscriberArgs {
     char* topic;
     void* (*callback)(uint8_t* bytes);
     void* mutex;
     void* pause;
-    void* (*P)(void*);
-    void* (*V)(void*);
 } SubscriberArgs;
 
 
@@ -28,16 +25,12 @@ typedef struct SubscriberArgs {
   * @param data a container for passing data to publisher thread
   * @param mutex a semaphore synchronization primitive of the user's choice
   * @param pause another semaphore. Lock to safely pause publisher loop execution
-  * @param P a function that will be called on 'semaphore' to lock it
-  * @param V a function that will be called on 'semaphore' to unlock it
   */
 typedef struct PublisherArgs {
     char* topic;
     void* data;
     void* mutex;
     void* pause;
-    void* (*P)(void*);
-    void* (*V)(void*);
 } PublisherArgs;
 
 
@@ -49,6 +42,8 @@ typedef struct PublisherArgs {
   * The subscriber is maintains thread-safety via the supplied semaphore
   * The argument will be passed in the form of raw byte data, the callback needs to handle unpacking the data.
   * To run the subscriber you need to run this function as a thread using your preferred threading library.
+  * 
+  * NOTICE: the SubscriberArgs struct passed to the subscriber thread is expected to exist for the entire lifetime of the thread, otherwise it might cause unexpected behaviour
   * @param args a struct containing all arguments necessary for the subscriber to function
   * @return void* - standard for thread functions
   */
@@ -67,7 +62,7 @@ void* createSubscriber(SubscriberArgs* args);
   * 
   * - release 'semaphore' via 'V'
   *
-  * NOTICE: This function runs a loop. to avoid blocking, this function should be called as a thread
+  * NOTICE: the PublisherArgs struct passed to the publisher thread is expected to exist for the entire lifetime of the thread, otherwise it might cause unexpected behaviour
   * @param args a struct containing all arguments necessary for the publisher to function
   * @return void* - standard for thread functions
   * 

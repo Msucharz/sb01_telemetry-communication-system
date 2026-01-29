@@ -1,6 +1,7 @@
 #ifndef MQTTMSG_H
 #define MQTTMSG_H
 #include <stdint.h>
+#include "MQTTConfig.h"
 #define OK 0
 
 /* message does not conform to MQTT standard*/
@@ -13,9 +14,6 @@
 #define UNSUPPORTED_CF 4
 #define UNSUPPORTED_PROTOCOL_VERSION 5
 #define UNSUPPORTED_REASON_CODE 6
-
-#define MAX_TOPIC_LENGTH 256
-#define MAX_PAYLOAD_SIZE 256
 
 #define CONNECT(msg) msg->MQTTMsgUnion.CONNECT
 #define CONNACK(msg) msg->MQTTMsgUnion.CONNACK
