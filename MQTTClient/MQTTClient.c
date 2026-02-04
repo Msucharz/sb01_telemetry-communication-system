@@ -36,8 +36,9 @@ int releasePacketID(uint16_t packetID){
 
 
 void* createSubscriber(SubscriberArgs* args){
-    MQTTMsg* msg = malloc(sizeof (MQTTMsg));
-    uint8_t* bytebuf = malloc(sizeof(MQTTMsg));;
+    MQTTMsg m;
+    MQTTMsg* msg = &m;
+    uint8_t bytebuf[sizeof(MQTTMsg)];
     uint64_t outputLength = 0;
     uint64_t encodedBytes = 0;
     uint16_t respPacketID = 0;
@@ -102,7 +103,85 @@ void* createSubscriber(SubscriberArgs* args){
         (*send)(args->socket, bytebuf, outputLength, 0);
     }
 
-    free(bytebuf);
-    free(msg);
+    return OK;
+}
+
+void* createPublisher(PublisherArgs* args){
+    MQTTMsg m;
+    MQTTMsg* msg = &m;
+    uint8_t bytebuf[sizeof(MQTTMsg)];
+    void* oldData;
+    uint64_t outputLength = 0;
+    uint64_t encodedBytes = 0;
+    uint16_t respPacketID = 0;
+    uint64_t oldDataSize = 0;
+    int exitcode = 0;
+
+    // create CONNECT msg
+    msg->type = CONNECT;
+    CONNECT(msg).protocolLevel=0x05;
+    CONNECT(msg).connectFlags=0x02;
+    CONNECT(msg).keepAlive=0x0000;
+    calculateRemainingLength(msg, outputLength);
+    encodeLength(outputLength, &msg->length, &encodedBytes);
+
+    // send CONNECT msg
+    exitcode = encodeMQTTMsg(msg, bytebuf, outputLength);
+    if (exitcode) return exitcode;
+    (*send)(args->socket, bytebuf, outputLength, 0);
+
+    // try to recieve CONNACK
+    (*recv)(args->socket, bytebuf, outputLength, 0);
+    exitcode = decodeMQTTMsg(bytebuf, outputLength, msg);
+    if (exitcode) return exitcode;
+    if (validateACK(msg)) return MISC_ERROR; // maybe when nonzero reason codes are implemented this will do more than just die
+
+    // main publisher loop
+    oldData = malloc(MAX_PAYLOAD_SIZE);
+    while (1){
+        // wait on pause
+        (*V)(args->pause);
+        (*P)(args->pause);
+        // check for new data
+        (*P)(args->mutex);
+        if (args->dataSize > MAX_PAYLOAD_SIZE) {
+            free(oldData);
+            (*V)(args->mutex);
+            return MISC_ERROR;
+        }
+        if (memcmp(oldData, args->data, MAX_PAYLOAD_SIZE) != 0 || oldDataSize != args->dataSize){
+            memcpy(oldData, args->data, args->dataSize);
+            oldDataSize = args->dataSize;
+            // create PUBLISH msg
+            msg->type = PUBLISH;
+            exitcode = getPacketID(&PUBLISH(msg).packetId);
+            if (exitcode) return exitcode;
+            strcpy(PUBLISH(msg).topic, args->topic);
+            memcpy(PUBLISH(msg).payload, args->data, args->dataSize);
+            PUBLISH(msg).payloadSize = args->dataSize;
+            // encode message
+            exitcode = encodeMQTTMsg(msg, bytebuf, outputLength);
+            if (exitcode){
+                free(oldData);
+                (*V)(args->mutex);
+                return exitcode;
+            }
+            (*send)(args->socket, bytebuf, outputLength, 0);
+            // try to recieve PUBACK msg
+            (*recv)(args->socket, bytebuf, outputLength, 0);
+            exitcode = decodeMQTTMsg(bytebuf, outputLength, msg);
+            if (exitcode) {
+                free(oldData);
+                (*V)(args->mutex);
+                return exitcode;
+            }
+            if (validateACK(msg)) {
+                free(oldData);
+                (*V)(args->mutex);
+                return MISC_ERROR; // maybe when nonzero reason codes are implemented this will do more than just die
+            }
+        }
+        (*V)(args->mutex);
+    }
     return OK;
 }

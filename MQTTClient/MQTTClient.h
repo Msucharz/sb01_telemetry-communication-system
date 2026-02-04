@@ -37,6 +37,7 @@ typedef struct SubscriberArgs {
 typedef struct PublisherArgs {
     char* topic;
     void* data;
+    uint64_t dataSize;
     u_def_socket socket;
     u_def_semaphore mutex;
     u_def_semaphore pause;
