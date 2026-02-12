@@ -1267,6 +1267,32 @@ __idf_esp_wifi/fast:
 .PHONY : __idf_esp_wifi/fast
 
 #=============================================================================
+# Target rules for targets named __idf_MQTT
+
+# Build rule for target.
+__idf_MQTT: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 __idf_MQTT
+.PHONY : __idf_MQTT
+
+# fast build rule for target.
+__idf_MQTT/fast:
+	$(MAKE) $(MAKESILENT) -f esp-idf/MQTT/CMakeFiles/__idf_MQTT.dir/build.make esp-idf/MQTT/CMakeFiles/__idf_MQTT.dir/build
+.PHONY : __idf_MQTT/fast
+
+#=============================================================================
+# Target rules for targets named __idf_station
+
+# Build rule for target.
+__idf_station: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 __idf_station
+.PHONY : __idf_station
+
+# fast build rule for target.
+__idf_station/fast:
+	$(MAKE) $(MAKESILENT) -f esp-idf/station/CMakeFiles/__idf_station.dir/build.make esp-idf/station/CMakeFiles/__idf_station.dir/build
+.PHONY : __idf_station/fast
+
+#=============================================================================
 # Target rules for targets named __idf_main
 
 # Build rule for target.
@@ -1356,6 +1382,7 @@ help:
 	@echo "... size-files"
 	@echo "... uf2"
 	@echo "... uf2-app"
+	@echo "... __idf_MQTT"
 	@echo "... __idf_app_update"
 	@echo "... __idf_bootloader_support"
 	@echo "... __idf_cxx"
@@ -1392,6 +1419,7 @@ help:
 	@echo "... __idf_pthread"
 	@echo "... __idf_soc"
 	@echo "... __idf_spi_flash"
+	@echo "... __idf_station"
 	@echo "... __idf_vfs"
 	@echo "... __idf_wpa_supplicant"
 	@echo "... __idf_xtensa"

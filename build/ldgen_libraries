@@ -79,4 +79,8 @@
 /home/maciek/Development/Studia/SKA/build/esp-idf/wpa_supplicant/libwpa_supplicant.a
 /home/maciek/Development/Studia/SKA/build/esp-idf/esp_coex/libesp_coex.a
 /home/maciek/Development/Studia/SKA/build/esp-idf/esp_wifi/libesp_wifi.a
+/home/maciek/Development/Studia/SKA/build/esp-idf/MQTT/libMQTT.a
+/home/maciek/Development/Studia/SKA/build/esp-idf/station/libstation.a
+/home/maciek/Development/Studia/SKA/build/esp-idf/MQTT/libMQTT.a
 /home/maciek/Development/Studia/SKA/build/esp-idf/main/libmain.a
+/home/maciek/Development/Studia/SKA/build/esp-idf/station/libstation.a

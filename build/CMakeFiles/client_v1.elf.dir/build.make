@@ -134,7 +134,11 @@ client_v1.elf: esp-idf/esp_netif/libesp_netif.a
 client_v1.elf: esp-idf/wpa_supplicant/libwpa_supplicant.a
 client_v1.elf: esp-idf/esp_coex/libesp_coex.a
 client_v1.elf: esp-idf/esp_wifi/libesp_wifi.a
+client_v1.elf: esp-idf/MQTT/libMQTT.a
+client_v1.elf: esp-idf/station/libstation.a
 client_v1.elf: esp-idf/main/libmain.a
+client_v1.elf: esp-idf/station/libstation.a
+client_v1.elf: esp-idf/MQTT/libMQTT.a
 client_v1.elf: esp-idf/xtensa/libxtensa.a
 client_v1.elf: esp-idf/esp_driver_gpio/libesp_driver_gpio.a
 client_v1.elf: esp-idf/esp_timer/libesp_timer.a

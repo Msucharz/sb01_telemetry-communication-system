@@ -1,16 +1,28 @@
-menu "Example Configuration"
+menu "client_v1 Configuration"
 
     config ESP_WIFI_SSID
         string "WiFi SSID"
-        default "myssid"
+        default "client_v1_test"
         help
-            SSID (network name) for the example to connect to.
+            SSID (network name) for the client to connect to.
 
     config ESP_WIFI_PASSWORD
         string "WiFi Password"
-        default "mypassword"
+        default "test1234567890"
         help
-            WiFi password (WPA or WPA2) for the example to use.
+            WiFi password (WPA or WPA2) for the client to use.
+    
+    config MQTT_BROKER_IP
+        string "Broker IP Address"
+        default "192.168.0.1"
+        help
+            MQTT Broker's IP Address
+    
+    config MQTT_BROKER_SOCKET
+        int "Broker Socket Number"
+        default 7001
+        help
+            MQTT Broker's Socket Number
 
     choice ESP_WIFI_SAE_MODE
         prompt "WPA3 SAE mode selection"

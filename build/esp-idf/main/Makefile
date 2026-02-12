@@ -175,29 +175,29 @@ __idf_main/fast:
 	cd /home/maciek/Development/Studia/SKA/build && $(MAKE) $(MAKESILENT) -f esp-idf/main/CMakeFiles/__idf_main.dir/build.make esp-idf/main/CMakeFiles/__idf_main.dir/build
 .PHONY : __idf_main/fast
 
-station_example_main.obj: station_example_main.c.obj
-.PHONY : station_example_main.obj
+main.obj: main.c.obj
+.PHONY : main.obj
 
 # target to build an object file
-station_example_main.c.obj:
-	cd /home/maciek/Development/Studia/SKA/build && $(MAKE) $(MAKESILENT) -f esp-idf/main/CMakeFiles/__idf_main.dir/build.make esp-idf/main/CMakeFiles/__idf_main.dir/station_example_main.c.obj
-.PHONY : station_example_main.c.obj
+main.c.obj:
+	cd /home/maciek/Development/Studia/SKA/build && $(MAKE) $(MAKESILENT) -f esp-idf/main/CMakeFiles/__idf_main.dir/build.make esp-idf/main/CMakeFiles/__idf_main.dir/main.c.obj
+.PHONY : main.c.obj
 
-station_example_main.i: station_example_main.c.i
-.PHONY : station_example_main.i
+main.i: main.c.i
+.PHONY : main.i
 
 # target to preprocess a source file
-station_example_main.c.i:
-	cd /home/maciek/Development/Studia/SKA/build && $(MAKE) $(MAKESILENT) -f esp-idf/main/CMakeFiles/__idf_main.dir/build.make esp-idf/main/CMakeFiles/__idf_main.dir/station_example_main.c.i
-.PHONY : station_example_main.c.i
+main.c.i:
+	cd /home/maciek/Development/Studia/SKA/build && $(MAKE) $(MAKESILENT) -f esp-idf/main/CMakeFiles/__idf_main.dir/build.make esp-idf/main/CMakeFiles/__idf_main.dir/main.c.i
+.PHONY : main.c.i
 
-station_example_main.s: station_example_main.c.s
-.PHONY : station_example_main.s
+main.s: main.c.s
+.PHONY : main.s
 
 # target to generate assembly for a file
-station_example_main.c.s:
-	cd /home/maciek/Development/Studia/SKA/build && $(MAKE) $(MAKESILENT) -f esp-idf/main/CMakeFiles/__idf_main.dir/build.make esp-idf/main/CMakeFiles/__idf_main.dir/station_example_main.c.s
-.PHONY : station_example_main.c.s
+main.c.s:
+	cd /home/maciek/Development/Studia/SKA/build && $(MAKE) $(MAKESILENT) -f esp-idf/main/CMakeFiles/__idf_main.dir/build.make esp-idf/main/CMakeFiles/__idf_main.dir/main.c.s
+.PHONY : main.c.s
 
 # Help Target
 help:
@@ -212,9 +212,9 @@ help:
 	@echo "... list_install_components"
 	@echo "... rebuild_cache"
 	@echo "... __idf_main"
-	@echo "... station_example_main.obj"
-	@echo "... station_example_main.i"
-	@echo "... station_example_main.s"
+	@echo "... main.obj"
+	@echo "... main.i"
+	@echo "... main.s"
 .PHONY : help
 
 

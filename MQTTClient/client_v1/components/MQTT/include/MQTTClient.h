@@ -19,6 +19,7 @@ extern uint32_t PacketIDsInUse[MAX_UNIQUE_PACKET_IDS];
 
 
  /* @brief struct for passing arguments to subscriber threads
+ * @param parentHandle parent task handle for leaving exitcodes
   * @param topic the topic that the subscriber will listen to
   * @param callback a function that will be called with the PUBLISH payload as argument after each recieved PUBLISH packet
   * @param socket a ready and open socket handle connected to the broker. This needs to be passed as argument to avoid problems with socket definition on different platforms
@@ -26,26 +27,30 @@ extern uint32_t PacketIDsInUse[MAX_UNIQUE_PACKET_IDS];
   * @param pause another semaphore. Lock to safely pause subscriber callback execution
   */
 typedef struct SubscriberArgs {
+    TaskHandle_t parentHandle;
     char* topic;
     void* (*callback)(uint8_t* bytes, uint64_t bufsize);
-    int socketHandle;
+    intptr_t socketHandle;
     SemaphoreHandle_t mutex;
     SemaphoreHandle_t pause;
 } SubscriberArgs;
 
 
  /* @brief struct for passing arguments to publisher threads
+  * @param parentHandle parent task handle for leaving exitcodes
   * @param topic the topic that the publisher will publish on
   * @param data a container for passing data to publisher thread
+  * @param dataSize size of whatever is sitting under data
   * @param socket a ready and open socket handle connected to the broker. This needs to be passed as argument to avoid problems with socket definition on different platforms
   * @param mutex a semaphore synchronization primitive of the user's choice
   * @param pause another semaphore. Lock to safely pause publisher loop execution
   */
 typedef struct PublisherArgs {
+    TaskHandle_t parentHandle;
     char* topic;
     void* data;
     uint64_t dataSize;
-    int socketHandle;
+    intptr_t socketHandle;
     SemaphoreHandle_t mutex;
     SemaphoreHandle_t pause;
 } PublisherArgs;
@@ -64,7 +69,7 @@ typedef struct PublisherArgs {
   * @param args a struct containing all arguments necessary for the subscriber to function
   * @return void* - standard for thread functions
   */
-void* createSubscriber(SubscriberArgs* args);
+void createSubscriber(void* args);
 
 
 /** @brief creates a publisher.
@@ -84,7 +89,7 @@ void* createSubscriber(SubscriberArgs* args);
   * @return void* - standard for thread functions
   * 
   */
-void* createPublisher(PublisherArgs* args);
+void createPublisher(void* args);
 
 
 #endif

@@ -5286,7 +5286,7 @@
             {
                 "children": [],
                 "depends_on": null,
-                "help": "SSID (network name) for the example to connect to.",
+                "help": "SSID (network name) for the client to connect to.",
                 "id": "ESP_WIFI_SSID",
                 "name": "ESP_WIFI_SSID",
                 "range": null,
@@ -5296,12 +5296,32 @@
             {
                 "children": [],
                 "depends_on": null,
-                "help": "WiFi password (WPA or WPA2) for the example to use.",
+                "help": "WiFi password (WPA or WPA2) for the client to use.",
                 "id": "ESP_WIFI_PASSWORD",
                 "name": "ESP_WIFI_PASSWORD",
                 "range": null,
                 "title": "WiFi Password",
                 "type": "string"
+            },
+            {
+                "children": [],
+                "depends_on": null,
+                "help": "MQTT Broker's IP Address",
+                "id": "MQTT_BROKER_IP",
+                "name": "MQTT_BROKER_IP",
+                "range": null,
+                "title": "Broker IP Address",
+                "type": "string"
+            },
+            {
+                "children": [],
+                "depends_on": null,
+                "help": "MQTT Broker's Socket Number",
+                "id": "MQTT_BROKER_SOCKET",
+                "name": "MQTT_BROKER_SOCKET",
+                "range": null,
+                "title": "Broker Socket Number",
+                "type": "int"
             },
             {
                 "children": [
@@ -5338,7 +5358,7 @@
                 ],
                 "depends_on": null,
                 "help": "Select mode for SAE as Hunt and Peck, H2E or both.",
-                "id": "example-configuration-wpa3-sae-mode-selection",
+                "id": "client_v1-configuration-wpa3-sae-mode-selection",
                 "name": "ESP_WIFI_SAE_MODE",
                 "title": "WPA3 SAE mode selection",
                 "type": "choice"
@@ -5448,15 +5468,15 @@
                 ],
                 "depends_on": null,
                 "help": "The weakest authmode to accept in the scan mode.\nThis value defaults to ESP_WIFI_AUTH_WPA2_PSK in case password is present and ESP_WIFI_AUTH_OPEN is used.\nPlease select ESP_WIFI_AUTH_WEP/ESP_WIFI_AUTH_WPA_PSK in case AP is operating in WEP/WPA mode.",
-                "id": "example-configuration-wifi-scan-auth-mode-threshold",
+                "id": "client_v1-configuration-wifi-scan-auth-mode-threshold",
                 "name": "ESP_WIFI_SCAN_AUTH_MODE_THRESHOLD",
                 "title": "WiFi Scan auth mode threshold",
                 "type": "choice"
             }
         ],
         "depends_on": null,
-        "id": "example-configuration",
-        "title": "Example Configuration",
+        "id": "client_v1-configuration",
+        "title": "client_v1 Configuration",
         "type": "menu"
     },
     {

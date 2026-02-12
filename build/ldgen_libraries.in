@@ -79,4 +79,8 @@ $<TARGET_FILE:idf::esp_netif>
 $<TARGET_FILE:idf::wpa_supplicant>
 $<TARGET_FILE:idf::esp_coex>
 $<TARGET_FILE:idf::esp_wifi>
+$<TARGET_FILE:idf::MQTT>
+$<TARGET_FILE:idf::station>
+$<TARGET_FILE:__idf_MQTT>
 $<TARGET_FILE:idf::main>
+$<TARGET_FILE:__idf_station>

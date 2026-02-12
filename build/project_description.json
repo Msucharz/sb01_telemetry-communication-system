@@ -1,7 +1,7 @@
 {
     "version":            "1.2",
     "project_name":       "client_v1",
-    "project_version":    "726ffd0-dirty",
+    "project_version":    "1e4d2fa-dirty",
     "project_path":       "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1",
     "idf_path":           "/home/maciek/.espressif/v5.5.2/esp-idf",
     "build_dir":          "/home/maciek/Development/Studia/SKA/build",
@@ -25,9 +25,24 @@
         "COMPONENT_KCONFIGS_PROJBUILD" : "/home/maciek/.espressif/v5.5.2/esp-idf/components/bootloader/Kconfig.projbuild;/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_app_format/Kconfig.projbuild;/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_rom/Kconfig.projbuild;/home/maciek/.espressif/v5.5.2/esp-idf/components/esptool_py/Kconfig.projbuild;/home/maciek/.espressif/v5.5.2/esp-idf/components/partition_table/Kconfig.projbuild;/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/main/Kconfig.projbuild"
     },
     "common_component_reqs": [ "cxx", "newlib", "freertos", "esp_hw_support", "heap", "log", "soc", "hal", "esp_rom", "esp_common", "esp_system", "xtensa" ],
-    "build_components" : [ "app_update", "bootloader", "bootloader_support", "cxx", "efuse", "esp_app_format", "esp_bootloader_format", "esp_coex", "esp_common", "esp_driver_gpio", "esp_driver_uart", "esp_driver_usb_serial_jtag", "esp_event", "esp_hw_support", "esp_mm", "esp_netif", "esp_netif_stack", "esp_partition", "esp_phy", "esp_pm", "esp_ringbuf", "esp_rom", "esp_security", "esp_system", "esp_timer", "esp_vfs_console", "esp_wifi", "esptool_py", "freertos", "hal", "heap", "log", "lwip", "main", "mbedtls", "newlib", "nvs_flash", "partition_table", "pthread", "soc", "spi_flash", "vfs", "wpa_supplicant", "xtensa", "" ],
-    "build_component_paths" : [ "/home/maciek/.espressif/v5.5.2/esp-idf/components/app_update", "/home/maciek/.espressif/v5.5.2/esp-idf/components/bootloader", "/home/maciek/.espressif/v5.5.2/esp-idf/components/bootloader_support", "/home/maciek/.espressif/v5.5.2/esp-idf/components/cxx", "/home/maciek/.espressif/v5.5.2/esp-idf/components/efuse", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_app_format", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_bootloader_format", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_coex", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_common", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_driver_gpio", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_driver_uart", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_driver_usb_serial_jtag", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_event", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_hw_support", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_mm", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_netif", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_netif_stack", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_partition", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_phy", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_pm", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_ringbuf", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_rom", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_security", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_system", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_timer", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_vfs_console", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_wifi", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esptool_py", "/home/maciek/.espressif/v5.5.2/esp-idf/components/freertos", "/home/maciek/.espressif/v5.5.2/esp-idf/components/hal", "/home/maciek/.espressif/v5.5.2/esp-idf/components/heap", "/home/maciek/.espressif/v5.5.2/esp-idf/components/log", "/home/maciek/.espressif/v5.5.2/esp-idf/components/lwip", "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/main", "/home/maciek/.espressif/v5.5.2/esp-idf/components/mbedtls", "/home/maciek/.espressif/v5.5.2/esp-idf/components/newlib", "/home/maciek/.espressif/v5.5.2/esp-idf/components/nvs_flash", "/home/maciek/.espressif/v5.5.2/esp-idf/components/partition_table", "/home/maciek/.espressif/v5.5.2/esp-idf/components/pthread", "/home/maciek/.espressif/v5.5.2/esp-idf/components/soc", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash", "/home/maciek/.espressif/v5.5.2/esp-idf/components/vfs", "/home/maciek/.espressif/v5.5.2/esp-idf/components/wpa_supplicant", "/home/maciek/.espressif/v5.5.2/esp-idf/components/xtensa", "" ],
+    "build_components" : [ "MQTT", "app_update", "bootloader", "bootloader_support", "cxx", "efuse", "esp_app_format", "esp_bootloader_format", "esp_coex", "esp_common", "esp_driver_gpio", "esp_driver_uart", "esp_driver_usb_serial_jtag", "esp_event", "esp_hw_support", "esp_mm", "esp_netif", "esp_netif_stack", "esp_partition", "esp_phy", "esp_pm", "esp_ringbuf", "esp_rom", "esp_security", "esp_system", "esp_timer", "esp_vfs_console", "esp_wifi", "esptool_py", "freertos", "hal", "heap", "log", "lwip", "main", "mbedtls", "newlib", "nvs_flash", "partition_table", "pthread", "soc", "spi_flash", "station", "vfs", "wpa_supplicant", "xtensa", "" ],
+    "build_component_paths" : [ "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/MQTT", "/home/maciek/.espressif/v5.5.2/esp-idf/components/app_update", "/home/maciek/.espressif/v5.5.2/esp-idf/components/bootloader", "/home/maciek/.espressif/v5.5.2/esp-idf/components/bootloader_support", "/home/maciek/.espressif/v5.5.2/esp-idf/components/cxx", "/home/maciek/.espressif/v5.5.2/esp-idf/components/efuse", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_app_format", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_bootloader_format", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_coex", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_common", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_driver_gpio", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_driver_uart", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_driver_usb_serial_jtag", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_event", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_hw_support", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_mm", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_netif", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_netif_stack", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_partition", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_phy", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_pm", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_ringbuf", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_rom", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_security", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_system", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_timer", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_vfs_console", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esp_wifi", "/home/maciek/.espressif/v5.5.2/esp-idf/components/esptool_py", "/home/maciek/.espressif/v5.5.2/esp-idf/components/freertos", "/home/maciek/.espressif/v5.5.2/esp-idf/components/hal", "/home/maciek/.espressif/v5.5.2/esp-idf/components/heap", "/home/maciek/.espressif/v5.5.2/esp-idf/components/log", "/home/maciek/.espressif/v5.5.2/esp-idf/components/lwip", "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/main", "/home/maciek/.espressif/v5.5.2/esp-idf/components/mbedtls", "/home/maciek/.espressif/v5.5.2/esp-idf/components/newlib", "/home/maciek/.espressif/v5.5.2/esp-idf/components/nvs_flash", "/home/maciek/.espressif/v5.5.2/esp-idf/components/partition_table", "/home/maciek/.espressif/v5.5.2/esp-idf/components/pthread", "/home/maciek/.espressif/v5.5.2/esp-idf/components/soc", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash", "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/station", "/home/maciek/.espressif/v5.5.2/esp-idf/components/vfs", "/home/maciek/.espressif/v5.5.2/esp-idf/components/wpa_supplicant", "/home/maciek/.espressif/v5.5.2/esp-idf/components/xtensa", "" ],
     "build_component_info" : {
+        "MQTT": {
+            "alias": "idf::MQTT",
+            "target": "___idf_MQTT",
+            "prefix": "idf",
+            "dir": "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/MQTT",
+            "type": "LIBRARY",
+            "lib": "__idf_MQTT",
+            "reqs": [],
+            "priv_reqs": [],
+            "managed_reqs": [],
+            "managed_priv_reqs": [],
+            "file": "/home/maciek/Development/Studia/SKA/build/esp-idf/MQTT/libMQTT.a",
+            "sources": [ "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/MQTT/MQTTMsg.c", "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/MQTT/MQTTClient.c" ],
+            "include_dirs": [ "include" ]
+        },
         "app_update": {
             "alias": "idf::app_update",
             "target": "___idf_app_update",
@@ -531,12 +546,12 @@
             "type": "LIBRARY",
             "lib": "__idf_main",
             "reqs": [],
-            "priv_reqs": [ "esp_wifi", "nvs_flash" ],
+            "priv_reqs": [ "station", "MQTT" ],
             "managed_reqs": [],
             "managed_priv_reqs": [],
             "file": "/home/maciek/Development/Studia/SKA/build/esp-idf/main/libmain.a",
-            "sources": [ "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/main/station_example_main.c" ],
-            "include_dirs": [ "." ]
+            "sources": [ "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/main/main.c" ],
+            "include_dirs": []
         },
         "mbedtls": {
             "alias": "idf::mbedtls",
@@ -641,6 +656,21 @@
             "managed_priv_reqs": [],
             "file": "/home/maciek/Development/Studia/SKA/build/esp-idf/spi_flash/libspi_flash.a",
             "sources": [ "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/flash_brownout_hook.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_chip_drivers.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_chip_generic.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_chip_issi.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_chip_mxic.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_chip_gd.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_chip_winbond.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_chip_boya.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_chip_mxic_opi.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_chip_th.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/memspi_host_driver.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/cache_utils.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/flash_mmap.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/flash_ops.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_wrap.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/esp_flash_api.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/esp_flash_spi_init.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_os_func_app.c", "/home/maciek/.espressif/v5.5.2/esp-idf/components/spi_flash/spi_flash_os_func_noos.c" ],
+            "include_dirs": [ "include" ]
+        },
+        "station": {
+            "alias": "idf::station",
+            "target": "___idf_station",
+            "prefix": "idf",
+            "dir": "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/station",
+            "type": "LIBRARY",
+            "lib": "__idf_station",
+            "reqs": [ "esp_wifi", "nvs_flash", "MQTT" ],
+            "priv_reqs": [],
+            "managed_reqs": [],
+            "managed_priv_reqs": [],
+            "file": "/home/maciek/Development/Studia/SKA/build/esp-idf/station/libstation.a",
+            "sources": [ "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/station/station.c" ],
             "include_dirs": [ "include" ]
         },
         "vfs": {
@@ -1993,10 +2023,10 @@
             "dir": "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/main",
             "lib": "__idf_main",
             "reqs": [],
-            "priv_reqs": [ "esp_wifi", "nvs_flash" ],
+            "priv_reqs": [ "station", "MQTT" ],
             "managed_reqs": [],
             "managed_priv_reqs": [],
-            "include_dirs": [ "." ]
+            "include_dirs": []
         },
         "MQTT": {
             "alias": "idf::MQTT",
@@ -2005,6 +2035,18 @@
             "dir": "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/MQTT",
             "lib": "__idf_MQTT",
             "reqs": [],
+            "priv_reqs": [],
+            "managed_reqs": [],
+            "managed_priv_reqs": [],
+            "include_dirs": [ "include" ]
+        },
+        "station": {
+            "alias": "idf::station",
+            "target": "___idf_station",
+            "prefix": "idf",
+            "dir": "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/station",
+            "lib": "__idf_station",
+            "reqs": [ "esp_wifi", "nvs_flash", "MQTT" ],
             "priv_reqs": [],
             "managed_reqs": [],
             "managed_priv_reqs": [],

@@ -147,8 +147,10 @@ set(CMAKE_MAKEFILE_DEPENDS
   "/home/maciek/Development/Studia/SKA/.git/HEAD"
   "/home/maciek/Development/Studia/SKA/.git/refs/heads/client_build"
   "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/CMakeLists.txt"
+  "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/MQTT/CMakeLists.txt"
+  "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/station/CMakeLists.txt"
+  "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/components/station/idf_component.yml"
   "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/main/CMakeLists.txt"
-  "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/main/idf_component.yml"
   "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1/sdkconfig"
   "CMakeFiles/3.28.3/CMakeASMCompiler.cmake"
   "CMakeFiles/3.28.3/CMakeCCompiler.cmake"
@@ -389,6 +391,8 @@ set(CMAKE_MAKEFILE_PRODUCTS
   "esp-idf/wpa_supplicant/CMakeFiles/CMakeDirectoryInformation.cmake"
   "esp-idf/esp_coex/CMakeFiles/CMakeDirectoryInformation.cmake"
   "esp-idf/esp_wifi/CMakeFiles/CMakeDirectoryInformation.cmake"
+  "esp-idf/MQTT/CMakeFiles/CMakeDirectoryInformation.cmake"
+  "esp-idf/station/CMakeFiles/CMakeDirectoryInformation.cmake"
   "esp-idf/main/CMakeFiles/CMakeDirectoryInformation.cmake"
   )
 
@@ -479,5 +483,7 @@ set(CMAKE_DEPEND_INFO_FILES
   "esp-idf/wpa_supplicant/CMakeFiles/__idf_wpa_supplicant.dir/DependInfo.cmake"
   "esp-idf/esp_coex/CMakeFiles/__idf_esp_coex.dir/DependInfo.cmake"
   "esp-idf/esp_wifi/CMakeFiles/__idf_esp_wifi.dir/DependInfo.cmake"
+  "esp-idf/MQTT/CMakeFiles/__idf_MQTT.dir/DependInfo.cmake"
+  "esp-idf/station/CMakeFiles/__idf_station.dir/DependInfo.cmake"
   "esp-idf/main/CMakeFiles/__idf_main.dir/DependInfo.cmake"
   )
