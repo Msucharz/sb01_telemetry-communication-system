@@ -44,7 +44,7 @@ typedef struct MQTTMsg {
 
         struct {
             uint8_t connackFlags;
-            uint8_t returnCode;
+            uint8_t reasonCode;
             // other fields specific to CONNACK message
         } CONNACK;
 
@@ -104,9 +104,9 @@ typedef struct MQTTMsg {
 
 int encodeLength(uint64_t length, uint8_t* buffer, uint64_t* encodedBytes);
 int decodeLength(uint64_t* length, uint8_t* buffer, uint8_t* decodedBytes);
-int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferEncodedLength);
+int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t messageBufferSize, uint64_t* messageBufferEncodedLength);
 int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg* msg);
-int validateACK(MQTTMsg* msg);
+uint8_t validateACK(MQTTMsg* msg);
 int calculateRemainingLength(MQTTMsg* msg, uint64_t* length);
 
 #endif 

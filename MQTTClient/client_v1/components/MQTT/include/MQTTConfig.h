@@ -7,7 +7,7 @@
 #define MAX_TOPIC_LENGTH 64
 #define MAX_PAYLOAD_SIZE 64
 #define MAX_UNIQUE_PACKET_IDS 64
-
+#define MAX_ENCODED_MQTTMSG_SIZE (sizeof(MQTTMsg) + 2)
 // return codes
 
 #define OK 0
@@ -22,5 +22,6 @@
 #define UNSUPPORTED_CF 4
 #define UNSUPPORTED_PROTOCOL_VERSION 5
 #define UNSUPPORTED_REASON_CODE 6
+#define BUFFER_OVERFLOW_ERROR 7
 
 #endif

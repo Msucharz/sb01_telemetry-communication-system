@@ -14,6 +14,10 @@
 // packet ID storage
 extern uint32_t PacketIDsInUse[MAX_UNIQUE_PACKET_IDS];
 
+/* @brief initialize objects required for client to function
+ * @return int - init exitcode
+ */
+int init_client();
 
 // data passing structures
 

@@ -38,7 +38,7 @@ int releasePacketID(uint16_t packetID){
 void createSubscriber(void* args){
     MQTTMsg m;
     MQTTMsg* msg = &m;
-    uint8_t bytebuf[sizeof(MQTTMsg)];
+    uint8_t bytebuf[MAX_ENCODED_MQTTMSG_SIZE];
     uint64_t outputLength = 0;
     uint16_t currPacketID = 0;
     int exitcode = 0;
@@ -50,9 +50,10 @@ void createSubscriber(void* args){
     CONNECT(msg).connectFlags=0x02;
     CONNECT(msg).keepAlive=0x0000;
     calculateRemainingLength(msg, &outputLength);
+    msg->length = outputLength;
 
     // send CONNECT msg
-    exitcode = encodeMQTTMsg(msg, bytebuf, &outputLength);
+    exitcode = encodeMQTTMsg(msg, bytebuf, MAX_ENCODED_MQTTMSG_SIZE, &outputLength);
     if (exitcode) {
         xTaskNotify(subargs->parentHandle, exitcode, eSetValueWithOverwrite);
         vTaskDelete(NULL);
@@ -82,7 +83,7 @@ void createSubscriber(void* args){
     strcpy(subargs->topic, SUBSCRIBE(msg).topic);
 
     // send SUBSCRIBE msg
-    exitcode = encodeMQTTMsg(msg, bytebuf, &outputLength);
+    exitcode = encodeMQTTMsg(msg, bytebuf, MAX_ENCODED_MQTTMSG_SIZE, &outputLength);
     if (exitcode) {
         xTaskNotify(subargs->parentHandle, exitcode, eSetValueWithOverwrite);
         vTaskDelete(NULL);
@@ -124,7 +125,7 @@ void createSubscriber(void* args){
         msg->type = PUBACK;
         PUBACK(msg).packetId = currPacketID;
         PUBACK(msg).reasonCode = 0x00;
-        encodeMQTTMsg(msg, bytebuf, &outputLength);
+        encodeMQTTMsg(msg, bytebuf, MAX_ENCODED_MQTTMSG_SIZE, &outputLength);
         send(subargs->socketHandle, bytebuf, outputLength, 0);
     }
 
@@ -135,12 +136,14 @@ void createSubscriber(void* args){
 void createPublisher(void* args){
     MQTTMsg m;
     MQTTMsg* msg = &m;
-    uint8_t bytebuf[sizeof(MQTTMsg)];
+    uint8_t bytebuf[MAX_ENCODED_MQTTMSG_SIZE];
+    uint16_t reservedPacketID;
     void* oldData;
     uint64_t outputLength = 0;
     uint64_t oldDataSize = 0;
     int exitcode = 0;
     PublisherArgs* pubargs = (PublisherArgs*)args;
+    char* logTag = pcTaskGetName(xTaskGetCurrentTaskHandle());
 
     // create CONNECT msg
     msg->type = CONNECT;
@@ -148,78 +151,118 @@ void createPublisher(void* args){
     CONNECT(msg).connectFlags=0x02;
     CONNECT(msg).keepAlive=0x0000;
     calculateRemainingLength(msg, &outputLength);
+    msg->length = outputLength;
 
     // send CONNECT msg
-    exitcode = encodeMQTTMsg(msg, bytebuf, &outputLength);
+    ESP_LOGI(logTag, "Constructing CONNECT message");
+    exitcode = encodeMQTTMsg(msg, bytebuf, MAX_ENCODED_MQTTMSG_SIZE, &outputLength);
     if (exitcode) {
+        ESP_LOGE(logTag, "Could not construct CONNECT message: exitcode %d", exitcode);
         xTaskNotify(pubargs->parentHandle, exitcode, eSetValueWithOverwrite);
         vTaskDelete(NULL);
     }
+    ESP_LOGI(logTag, "Sending CONNECT message");
     send(pubargs->socketHandle, bytebuf, outputLength, 0);
 
     // try to recieve CONNACK
-    recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+    ESP_LOGI(logTag, "Trying to recieve CONNACK");
+    exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+    while (exitcode <= 0) {
+        ESP_LOGW(logTag, "CONNACK not recieved, retrying...");
+        exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+        vTaskDelay(1000);
+    }
+    ESP_LOGI(logTag, "Recieved message, decoding");
     exitcode = decodeMQTTMsg(bytebuf, outputLength, msg);
     if (exitcode) {
+        ESP_LOGE(logTag, "Could not decode CONNACK message, killing process");
         xTaskNotify(pubargs->parentHandle, exitcode, eSetValueWithOverwrite);
         vTaskDelete(NULL);
     }
-    if (validateACK(msg)) {
+    if (exitcode = validateACK(msg), exitcode) {
+        ESP_LOGW(logTag, "CONNACK decoded, nonzero reason code: %d", exitcode);
         xTaskNotify(pubargs->parentHandle, MISC_ERROR, eSetValueWithOverwrite);
         vTaskDelete(NULL);
     } // maybe when nonzero reason codes are implemented this will do more than just die
 
     // main publisher loop
     oldData = malloc(MAX_PAYLOAD_SIZE);
+    ESP_LOGI(logTag, "Entering publish loop");
     while (1){
+        ESP_LOGI(logTag, "Free stack: %d", uxTaskGetStackHighWaterMark(NULL));
         // wait on pause
         xSemaphoreGive(pubargs->pause);
         xSemaphoreTake(pubargs->pause, portMAX_DELAY);
         // check for new data
         xSemaphoreTake(pubargs->mutex, portMAX_DELAY);
         if (pubargs->dataSize > MAX_PAYLOAD_SIZE) {
+            ESP_LOGE(logTag, "Data size bigger than max payload size, cannot create MQTT message");
             free(oldData);
             xSemaphoreGive(pubargs->mutex);
             xTaskNotify(pubargs->parentHandle, MISC_ERROR, eSetValueWithOverwrite);
             vTaskDelete(NULL);
         }
-        if (memcmp(oldData, pubargs->data, MAX_PAYLOAD_SIZE) != 0 || oldDataSize != pubargs->dataSize){
+        if (pubargs->data == NULL) {
+            ESP_LOGE(logTag, "data pointer is nullptr, panicking");
+            free(oldData);
+            xTaskNotify(pubargs->parentHandle, MISC_ERROR, eSetValueWithOverwrite);
+            vTaskDelete(NULL);
+        }
+        if (oldDataSize != pubargs->dataSize || memcmp(oldData, pubargs->data, MAX_PAYLOAD_SIZE) != 0){
+            ESP_LOGI(logTag, "Data has been modified, creating PUBLISH message");
             memcpy(oldData, pubargs->data, pubargs->dataSize);
             oldDataSize = pubargs->dataSize;
             // create PUBLISH msg
             msg->type = PUBLISH;
-            exitcode = getPacketID(&PUBLISH(msg).packetId);
+            exitcode = getPacketID(&reservedPacketID);
+            PUBLISH(msg).packetId = reservedPacketID;
             if (exitcode) {
+                ESP_LOGE(logTag, "Could not recieve packet ID");
                 xTaskNotify(pubargs->parentHandle, exitcode, eSetValueWithOverwrite);
                 vTaskDelete(NULL);
             }
             strcpy(PUBLISH(msg).topic, pubargs->topic);
             memcpy(PUBLISH(msg).payload, pubargs->data, pubargs->dataSize);
             PUBLISH(msg).payloadSize = pubargs->dataSize;
+            calculateRemainingLength(msg, &outputLength);
+            msg->length = outputLength;
             // encode message
-            exitcode = encodeMQTTMsg(msg, bytebuf, &outputLength);
+            ESP_LOGI(logTag, "Encoding PUBLISH message");
+            exitcode = encodeMQTTMsg(msg, bytebuf, MAX_ENCODED_MQTTMSG_SIZE, &outputLength);
             if (exitcode){
+                ESP_LOGE(logTag, "Error when encoding PUBLISH message, exitcode %d", exitcode);
                 free(oldData);
                 xSemaphoreGive(pubargs->mutex);
                 xTaskNotify(pubargs->parentHandle, exitcode, eSetValueWithOverwrite);
                 vTaskDelete(NULL);
             }
+            ESP_LOGI(logTag, "Sending PUBLISH message");
             send(pubargs->socketHandle, bytebuf, outputLength, 0);
             // try to recieve PUBACK msg
-            recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+            ESP_LOGI(logTag, "Waiting for PUBACK");
+            exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+            while (exitcode <= 0) {
+                ESP_LOGW(logTag, "PUBACK not recieved, retrying...");
+                exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+                vTaskDelay(1000);
+            }
+            ESP_LOGI(logTag, "Decoding recieved message");
             exitcode = decodeMQTTMsg(bytebuf, outputLength, msg);
             if (exitcode) {
+                ESP_LOGE(logTag, "Could not decode PUBACK, exitcode %d", exitcode);
                 free(oldData);
                 xSemaphoreGive(pubargs->mutex);
                 xTaskNotify(pubargs->parentHandle, exitcode, eSetValueWithOverwrite);
                 vTaskDelete(NULL);
             }
-            if (validateACK(msg)) {
+            if (exitcode = validateACK(msg), exitcode) {
+                ESP_LOGW(logTag, "PUBACK recieved, nonzero reason code: %d", exitcode);
                 free(oldData);
                 xSemaphoreGive(pubargs->mutex);
                 xTaskNotify(pubargs->parentHandle, exitcode, eSetValueWithOverwrite); // maybe when nonzero reason codes are implemented this will do more than just die
                 vTaskDelete(NULL);
             }
+            releasePacketID(reservedPacketID);
         }
         xSemaphoreGive(pubargs->mutex);
     }

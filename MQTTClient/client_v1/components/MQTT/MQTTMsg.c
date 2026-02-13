@@ -47,7 +47,7 @@ int decodeLength(uint64_t* length, uint8_t* buffer, uint8_t* decodedBytes) {
 
 
 /* encode the provided MQTTMsg into provided buffer according to MQTT 5.0 spec (almost) */
-int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferEncodedLength) {
+int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t messageBufferSize, uint64_t* messageBufferEncodedLength) {
     uint64_t lengthEncodedBytes = 0;
     uint8_t* lengthBuffer = (uint8_t*)malloc(4);
     int exitcode = 0;
@@ -55,6 +55,7 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
     if (lengthBuffer == NULL) {
         return MISC_ERROR;  // memory allocation fail, nothing we can do
     }
+    if (messageBufferSize < msg->length + 2) return BUFFER_OVERFLOW_ERROR;
 
     // encode remaining length to temporary buffer
     exitcode = encodeLength(msg->length, lengthBuffer, &lengthEncodedBytes);
@@ -96,7 +97,7 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
             messageBuffer[messageBufferIndex++] = CONNACK(msg).connackFlags;
 
             // encode return code
-            messageBuffer[messageBufferIndex++] = CONNACK(msg).returnCode;
+            messageBuffer[messageBufferIndex++] = CONNACK(msg).reasonCode;
 
             break;
 
@@ -105,7 +106,7 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
             if (strlen(PUBLISH(msg).topic) > 0xFFFF) {
                 return MALFORMED_MQTT_MESSAGE; // topic length exceeds maximum
             }
-            messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(PUBLISH(msg).topic) & 0x0000FF00); // MSB
+            messageBuffer[messageBufferIndex++] = ((uint8_t)((strlen(PUBLISH(msg).topic) >> 8) & 0xFF)); // MSB
             messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(PUBLISH(msg).topic) & 0x000000FF); // LSB
 
             // encode topic
@@ -147,7 +148,7 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
             if (strlen(SUBSCRIBE(msg).topic) > 0xFFFF) {
                 return MALFORMED_MQTT_MESSAGE;  // topic too long to encode
             }
-            messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(SUBSCRIBE(msg).topic) & 0x0000FF00); // MSB
+            messageBuffer[messageBufferIndex++] = (uint8_t)((strlen(SUBSCRIBE(msg).topic) >> 8) & 0xFF); // MSB
             messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(SUBSCRIBE(msg).topic) & 0x000000FF); // LSB
             memcpy(&messageBuffer[messageBufferIndex], SUBSCRIBE(msg).topic, strlen(SUBSCRIBE(msg).topic));
             messageBufferIndex += strlen(SUBSCRIBE(msg).topic);
@@ -177,7 +178,7 @@ int encodeMQTTMsg(MQTTMsg* msg, uint8_t* messageBuffer, uint64_t* messageBufferE
             if (strlen(UNSUBSCRIBE(msg).topic) > 0xFFFF) {
                 return MALFORMED_MQTT_MESSAGE;  // topic too long to encode
             }
-            messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(UNSUBSCRIBE(msg).topic) & 0x0000FF00); // MSB
+            messageBuffer[messageBufferIndex++] = (uint8_t)((strlen(UNSUBSCRIBE(msg).topic) >> 8) & 0xFF); // MSB
             messageBuffer[messageBufferIndex++] = (uint8_t)(strlen(UNSUBSCRIBE(msg).topic) & 0x000000FF); // LSB
             memcpy(&messageBuffer[messageBufferIndex], UNSUBSCRIBE(msg).topic, strlen(UNSUBSCRIBE(msg).topic));
             messageBufferIndex += strlen(UNSUBSCRIBE(msg).topic);
@@ -315,7 +316,7 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
         CONNACK(msg).connackFlags = messageBuffer[messageBufferIndex++];
 
         // decode reason code
-        CONNACK(msg).returnCode = messageBuffer[messageBufferIndex++];
+        CONNACK(msg).reasonCode = messageBuffer[messageBufferIndex++];
         
         break;
     case PUBLISH:
@@ -479,6 +480,41 @@ int calculateRemainingLength(MQTTMsg* msg, uint64_t* length){
     return OK;
 }
 
-int validateACK(MQTTMsg* msg){
-    return OK; // placeholder function for when (or more likely if) the client is capable of handling nonzero reason codes
+uint8_t validateACK(MQTTMsg* msg){
+    switch (msg->type)
+    {
+    case CONNECT:
+        // does not have reason code
+        return MISC_ERROR;
+    case CONNACK:
+        return CONNACK(msg).reasonCode;
+    case PUBLISH:
+        // does not have reason code
+        return MISC_ERROR;
+    case PUBACK:
+        return PUBACK(msg).reasonCode;
+    case SUBSCRIBE:
+        // does not have reason code
+        return MISC_ERROR;
+    case SUBACK:
+        return SUBACK(msg).reasonCode;
+    case UNSUBSCRIBE:
+        // does not have reason code
+        return MISC_ERROR;
+    case UNSUBACK:
+        return UNSUBACK(msg).reasonCode;
+    case PINGREQ:
+        // does not have reason code
+        return MISC_ERROR;
+    case PINGRESP:
+        // does not have reason code
+        return MISC_ERROR;
+    case DISCONNECT:
+        return DISCONNECT(msg).reasonCode;
+    case AUTH:
+        return AUTH(msg).reasonCode;
+    default:
+        // unsupported message type probably, or someone forgot to set message type
+        return UNSUPPORTED_MESSAGE_TYPE;
+    }
 }

@@ -1,7 +1,7 @@
 {
     "version":            "1.2",
     "project_name":       "client_v1",
-    "project_version":    "1e4d2fa-dirty",
+    "project_version":    "46720cf-dirty",
     "project_path":       "/home/maciek/Development/Studia/SKA/MQTTClient/client_v1",
     "idf_path":           "/home/maciek/.espressif/v5.5.2/esp-idf",
     "build_dir":          "/home/maciek/Development/Studia/SKA/build",

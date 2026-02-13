@@ -9,7 +9,7 @@ CONFIG = {
         "path": "db/",
     },
     "system": {
-        "server_addr": "127.0.0.1",
+        "server_addr": "10.42.0.1",
         "server_socket_number": 7001,
         "server_tickrate": 0.2,
         "max_connections": 5,

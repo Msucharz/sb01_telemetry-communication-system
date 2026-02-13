@@ -14,7 +14,7 @@ menu "client_v1 Configuration"
     
     config MQTT_BROKER_IP
         string "Broker IP Address"
-        default "192.168.0.1"
+        default "10.42.0.1"
         help
             MQTT Broker's IP Address
     
