@@ -8,7 +8,7 @@
 import time
 import logging
 import multiprocessing as mp
-from connection_stuff import Server
+from server import Server
 from structures import ExperimentLog, CommLog, MQTTMsg, Topic, MQTTError, MQTTTypes
 from dbmanager import DB
 from pickle import dumps as pickle
@@ -24,9 +24,10 @@ class MQTTBroker():
         :type verbose: bool, optional
         """
         self.verbose = verbose
+        self.logger = None
         if self.verbose:
             self.logger = mp.log_to_stderr(level=logging.DEBUG)
-        self.database = DB()
+        self.database = DB(self.logger)
         self.broker_input_queue = mp.Queue(CONFIG['system']['max_connections'])
         self.broker_to_server_queue = mp.Queue(CONFIG['system']['max_connections'])
         self.server = Server(self.broker_input_queue, self.broker_to_server_queue , verbose=self.verbose)
@@ -74,22 +75,26 @@ class MQTTBroker():
         while True:
             message = unpickle(self.broker_input_queue.get())
             self.logger.debug(f"Received message from Connection@{message.connection_uuid}: {message.stringify()}")
-            commlog = CommLog("BROKER<-CONNECTION", time.time(), message.stringify())
-            self.database.log(commlog, "communication_log.csv")
+            self.database.log(CommLog("BROKER<-CONNECTION", time.time(), message.stringify()))
 
             match message.type:
                 case MQTTTypes.CONNECT:
                     self.logger.debug(f"Connection@[{message.connection_uuid}] connected.")
-                    self.broker_to_server_queue.put(pickle(MQTTMsg(MQTTTypes.CONNACK, message.connection_uuid, message.packet_id)))
+                    response = MQTTMsg(MQTTTypes.CONNACK, message.connection_uuid, message.packet_id)
+                    self.database.log(CommLog("BROKER<-CONNECTION", time.time(), message.stringify()))
+                    self.broker_to_server_queue.put(pickle(response))
 
                 case MQTTTypes.PUBLISH:
                     self.logger.debug(f"Storing published data from Connection@[{message.connection_uuid}] on topic '{message.topic}': {message.data}")
                     self.database.push(ExperimentLog(message.topic, time.time(), message.data), message.topic)
                     self.update_topic(message.topic, message.data)
-                    self.broker_to_server_queue.put(pickle(MQTTMsg(MQTTTypes.PUBACK, message.connection_uuid, message.packet_id, topic=message.topic)))
+                    response = MQTTMsg(MQTTTypes.PUBACK, message.connection_uuid, message.packet_id, topic=message.topic)
+                    self.database.log(CommLog("BROKER<-CONNECTION", time.time(), response.stringify()))
+                    self.broker_to_server_queue.put(pickle(response))
                     for subscriber in self.topics[message.topic].subscribers:
                         self.logger.debug(f"subscribers: {self.topics[message.topic].subscribers}")
                         message.connection_uuid = subscriber
+                        self.database.log(CommLog("BROKER<-CONNECTION", time.time(), message.stringify()))
                         self.broker_to_server_queue.put(pickle(message))
 
                 case MQTTTypes.PUBACK:
@@ -98,27 +103,37 @@ class MQTTBroker():
 
                 case MQTTTypes.SUBSCRIBE:
                     self.logger.debug(f"Adding subscriber Connection@{message.connection_uuid} to topic '{message.topic}'")
-                    self.broker_to_server_queue.put(pickle(MQTTMsg(MQTTTypes.SUBACK, message.connection_uuid, message.packet_id, topic=message.topic)))
+                    response = MQTTMsg(MQTTTypes.SUBACK, message.connection_uuid, message.packet_id, topic=message.topic)
+                    self.database.log(CommLog("BROKER<-CONNECTION", time.time(), response.stringify()))
+                    self.broker_to_server_queue.put(pickle(response))
                     try:
                         self.create_topic(message.topic)
                     except MQTTError:
                         self.logger.debug(f"Topic '{message.topic}' already exists, sending current data.")
-                        self.broker_to_server_queue.put(pickle(MQTTMsg(MQTTTypes.PUBLISH, message.connection_uuid, self.get_packet_id(), topic=message.topic, data=self.topics[message.topic].get_data())))
+                        response = MQTTMsg(MQTTTypes.PUBLISH, message.connection_uuid, self.get_packet_id(), topic=message.topic, data=self.topics[message.topic].get_data())
+                        self.database.log(CommLog("BROKER<-CONNECTION", time.time(), response.stringify()))
+                        self.broker_to_server_queue.put(pickle(response))
                     self.topics[message.topic].add_subscriber(message.connection_uuid)
 
                 case MQTTTypes.UNSUBSCRIBE:
                     self.logger.debug(f"Removing subscriber Connection@{message.connection_uuid} from topic '{message.topic}'")
                     if message.topic in self.topics:
                         self.topics[message.topic].remove_subscriber(message.connection_uuid)
-                    self.broker_to_server_queue.put(pickle(MQTTMsg(MQTTTypes.UNSUBACK, message.connection_uuid, message.packet_id, topic=message.topic)))
+                    response = MQTTMsg(MQTTTypes.UNSUBACK, message.connection_uuid, message.packet_id, topic=message.topic)
+                    self.database.log(CommLog("BROKER<-CONNECTION", time.time(), response.stringify()))
+                    self.broker_to_server_queue.put(pickle(response))
 
                 case MQTTTypes.PINGREQ:
                     self.logger.debug(f"Received PINGREQ from Connection@{message.connection_uuid}, sending PINGRESP...")
-                    self.broker_to_server_queue.put(pickle(MQTTMsg(MQTTTypes.PINGRESP, message.connection_uuid, None)))
+                    response = MQTTMsg(MQTTTypes.PINGRESP, message.connection_uuid, None)
+                    self.database.log(CommLog("BROKER<-CONNECTION", time.time(), response.stringify()))
+                    self.broker_to_server_queue.put(pickle(response))
 
                 case MQTTTypes.DISCONNECT:
                     self.logger.debug(f"Connection@{message.connection_uuid} disconnected.")
-                    self.broker_to_server_queue.put(pickle(MQTTMsg(MQTTTypes.DISCONNECT, message.connection_uuid, None)))
+                    response = MQTTMsg(MQTTTypes.DISCONNECT, message.connection_uuid, None)
+                    self.database.log(CommLog("BROKER<-CONNECTION", time.time(), response.stringify()))
+                    self.broker_to_server_queue.put(pickle(response))
 
                 case _:
                     self.logger.debug(f"Received unknown message type from Connection@{message.connection_uuid}, ignoring")
