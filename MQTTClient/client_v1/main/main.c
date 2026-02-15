@@ -34,6 +34,7 @@ void app_main(void)
     pubArgs->pause = rngPause;
     pubArgs->dataSize = sizeof(uint32_t);
     pubArgs->data = calloc(1, pubArgs->dataSize);
+    pubArgs->delay = 500;
 
     // Imma be frank, the WIFI part is straight copied from the ESP example project "station", mayhaps that will change at some point but I would rather finish the project on time
 
@@ -93,11 +94,15 @@ void app_main(void)
     ESP_LOGI("MQTTClient", "Spawning generator task");
     xTaskCreate(generatorTask, "rngTask", 2048, (void*)pubArgs, 5, NULL);
 
-    while (1){
-        uint32_t publisher_exitcode;
-        xTaskNotifyWait(0, 0, &publisher_exitcode, portMAX_DELAY);
-        ESP_LOGI("MQTTClient", "publisher '%s' exited with %d", "rngPublisher", publisher_exitcode);
-    }
+    // This was here to check if the data remains uncorrupted when sent (it does)
+    // xSemaphoreTake(pubArgs->mutex, portMAX_DELAY);
+    // strcpy(pubArgs->data, "Hello!");
+    // pubArgs->dataSize = 7;
+    // xSemaphoreGive(pubArgs->mutex);
+
+    uint32_t publisher_exitcode;
+    xTaskNotifyWait(0, 0, &publisher_exitcode, portMAX_DELAY);
+    ESP_LOGI("MQTTClient", "publisher '%s' exited with %d", "rngPublisher", publisher_exitcode);
 
     ESP_LOGI("MQTTClient", "Closing socket");
     closesocket(pubArgs->socketHandle);

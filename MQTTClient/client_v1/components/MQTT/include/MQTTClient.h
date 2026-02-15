@@ -23,12 +23,13 @@ int init_client();
 
 
  /* @brief struct for passing arguments to subscriber threads
- * @param parentHandle parent task handle for leaving exitcodes
-  * @param topic the topic that the subscriber will listen to
+  * @param parentHandle parent task handle for leaving exitcodes
+  * @param topic the topic that the subscriber will listen on
   * @param callback a function that will be called with the PUBLISH payload as argument after each recieved PUBLISH packet
-  * @param socket a ready and open socket handle connected to the broker. This needs to be passed as argument to avoid problems with socket definition on different platforms
+  * @param socket a ready and open socket handle connected to the broker
   * @param mutex a semaphore synchronization primitive of the user's choice
   * @param pause another semaphore. Lock to safely pause subscriber callback execution
+  * @param delay how long (in milliseconds) should the task wait between scans, -1 for no wait
   */
 typedef struct SubscriberArgs {
     TaskHandle_t parentHandle;
@@ -37,6 +38,7 @@ typedef struct SubscriberArgs {
     intptr_t socketHandle;
     SemaphoreHandle_t mutex;
     SemaphoreHandle_t pause;
+    time_t delay;
 } SubscriberArgs;
 
 
@@ -45,9 +47,10 @@ typedef struct SubscriberArgs {
   * @param topic the topic that the publisher will publish on
   * @param data a container for passing data to publisher thread
   * @param dataSize size of whatever is sitting under data
-  * @param socket a ready and open socket handle connected to the broker. This needs to be passed as argument to avoid problems with socket definition on different platforms
+  * @param socket a ready and open socket handle connected to the broker
   * @param mutex a semaphore synchronization primitive of the user's choice
   * @param pause another semaphore. Lock to safely pause publisher loop execution
+  * @param delay how long (in milliseconds) should the task wait between scans, -1 for no wait
   */
 typedef struct PublisherArgs {
     TaskHandle_t parentHandle;
@@ -57,6 +60,7 @@ typedef struct PublisherArgs {
     intptr_t socketHandle;
     SemaphoreHandle_t mutex;
     SemaphoreHandle_t pause;
+    time_t delay;
 } PublisherArgs;
 
 
