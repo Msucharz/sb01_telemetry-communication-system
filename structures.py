@@ -101,7 +101,7 @@ class ExperimentLog():
         :return: a list to be passed into csv.writer for storing
         :rtype: list[str]
         """
-        return [str(self.timestamp), self.topic, str(self.data)]
+        return [str(self.timestamp), self.topic, "\'" + str(self.data) + "\'"]
 
 
 class CommLog():
@@ -139,7 +139,7 @@ class CommLog():
         :return: a list to be passed into csv.writer for storing
         :rtype: list[str]
         """
-        return [self.direction, str(self.timestamp), self.payload]
+        return [self.direction, str(self.timestamp), "\'" + str(self.payload) + "\'"]
     
 
 class MQTTMsg():
