@@ -20,7 +20,7 @@ from structures import MQTTMsg, MQTTError, MQTTTypes
 
 class Connection(mp.Process):
     def __init__(self, client_socket: socket.socket, uuid: uuid, broker_input_queue: mp.Queue, broker_output_queue: mp.Queue, verbose: bool = False):
-        """represents an outside connection, manages the socket session and serves as an abstraction layer for the broker, as well as automatically answers a few basic messages.
+        """represents an outside connection, manages the socket session and serves as an abstraction layer for the broker and ConnectionManager.
         
         :param client_socket: an open session socket connected to the MQTT client
         :type client_socket: socket.socket
@@ -44,11 +44,27 @@ class Connection(mp.Process):
 
 
     def is_read_ready(self):
+        """
+        Checks if there is data to be read from the managed socket
+        """
         return select.select([self.sock], [], [], 0)[0] != []
     
 
     def is_connected(self):
-        return select.select([self.sock], [self.sock], [self.sock], 0) != ([], [], [])
+        """
+        Checks if the socket session is still alive. This is weirdly hard in python
+        """
+        self.sock.settimeout(0.01)
+        try:
+            out = self.sock.recv(16, socket.MSG_PEEK)
+            if out == b'':
+                return False
+            else:
+                return True
+        except TimeoutError:
+            return True
+        finally:
+            self.sock.settimeout(None)
 
 
     def client_send(self, message: bytes):
@@ -82,9 +98,9 @@ class Connection(mp.Process):
         while True:
             if self.is_read_ready():
                 raw_msg = self.sock.recv(1024)
-                if self.verbose:
-                    self.logger.debug(f"[Connection@{self.uuid}]: Received message: {MQTTMsg.decode(raw_msg).stringify()}")
                 try:
+                    if self.verbose:
+                        self.logger.debug(f"[Connection@{self.uuid}]: Received message: {MQTTMsg.decode(raw_msg).stringify()}")
                     message = MQTTMsg.decode(raw_msg)
                 except MQTTError:
                     self.logger.debug(f"[Connection@{self.uuid}]: Malformed MQTT message received, ignoring")
@@ -279,6 +295,7 @@ class Server(mp.Process):
                     self.logger.debug(f"[{self.__class__.__name__}]: Maximum connections reached!")
                     raise TimeoutError # technically bad practice because exceptions are long and unpredictable, but this is python, efficiency is already out the window
             except TimeoutError:
+                self.connections.clear_lost_connections()
                 # pass broker messages
                 while not self.broker_outqueue.empty():
                     broker_output = unpickle(self.broker_outqueue.get())
