@@ -11,7 +11,7 @@ def pub1():
     while True:
         randval = random.randint(0, 1000000000)
         publisher.update(randval.to_bytes(4, "big"))
-        time.sleep(0.5)
+        time.sleep(2)
 
 def sub1():
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

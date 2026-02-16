@@ -34,7 +34,7 @@ int init_client();
 typedef struct SubscriberArgs {
     TaskHandle_t parentHandle;
     char* topic;
-    void* (*callback)(uint8_t* bytes, uint64_t bufsize);
+    void (*callback)(void* bytes, uint64_t bufsize);
     intptr_t socketHandle;
     SemaphoreHandle_t mutex;
     SemaphoreHandle_t pause;

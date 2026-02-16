@@ -6,6 +6,15 @@
 #define BROKER_SOCKET_NUM CONFIG_MQTT_BROKER_SOCKET
 #define BROKER_IP_ADDR CONFIG_MQTT_BROKER_IP
 
+void exampleCallback(void* data, uint64_t dataSize){
+    char dataAsText[dataSize+1];
+    memcpy(dataAsText, data, dataSize);
+    for (int i=0; i<dataSize; i++) dataAsText[i]=dataAsText[i]+'0';
+    dataAsText[dataSize] = '\0';
+    ESP_LOGI("Callback", "Data Recieved!: %s", dataAsText);
+}
+
+
 void generatorTask(void *args){ 
     uint32_t randval;
     char* logTag = pcTaskGetName(xTaskGetCurrentTaskHandle());
@@ -27,6 +36,7 @@ void app_main(void)
     int exitcode;
     rngMutex = xSemaphoreCreateMutex();
     rngPause = xSemaphoreCreateMutex();
+
     PublisherArgs* pubArgs = malloc(sizeof(PublisherArgs));
     pubArgs->parentHandle = xTaskGetCurrentTaskHandle();
     pubArgs->topic = "RNG";
@@ -35,6 +45,14 @@ void app_main(void)
     pubArgs->dataSize = sizeof(uint32_t);
     pubArgs->data = calloc(1, pubArgs->dataSize);
     pubArgs->delay = 500;
+
+    SubscriberArgs* subArgs = malloc(sizeof(SubscriberArgs));
+    subArgs->parentHandle = xTaskGetCurrentTaskHandle();
+    subArgs->topic = "rngval";
+    subArgs->mutex = rngMutex;
+    subArgs->pause = rngPause;
+    subArgs->callback = &exampleCallback;
+    subArgs->delay = 500;
 
     // Imma be frank, the WIFI part is straight copied from the ESP example project "station", mayhaps that will change at some point but I would rather finish the project on time
 
@@ -84,21 +102,21 @@ void app_main(void)
         vTaskDelay(pdMS_TO_TICKS(5000));
         exitcode = connect(brokerSocket, (struct sockaddr *)&dest_addr, sizeof(dest_addr));
     }
-    pubArgs->socketHandle = (intptr_t)brokerSocket;
+
+    // pubArgs->socketHandle = (intptr_t)brokerSocket;
+    subArgs->socketHandle = (intptr_t)brokerSocket;
 
     //Spawn Publisher task
-    ESP_LOGI("MQTTClient", "Spawning publisher task");
-    xTaskCreate(createPublisher, "rngPublisher", 4096, (void*)pubArgs, 4, NULL);
+    // ESP_LOGI("MQTTClient", "Spawning publisher task");
+    // xTaskCreate(createPublisher, "rngPublisher", 4096, (void*)pubArgs, 4, NULL);
 
     //Spawn Generator task bcuz I literally don't have a single sensor I could connect to the ESP to generate data
-    ESP_LOGI("MQTTClient", "Spawning generator task");
-    xTaskCreate(generatorTask, "rngTask", 2048, (void*)pubArgs, 5, NULL);
+    // ESP_LOGI("MQTTClient", "Spawning generator task");
+    // xTaskCreate(generatorTask, "rngTask", 2048, (void*)pubArgs, 5, NULL);
 
-    // This was here to check if the data remains uncorrupted when sent (it does)
-    // xSemaphoreTake(pubArgs->mutex, portMAX_DELAY);
-    // strcpy(pubArgs->data, "Hello!");
-    // pubArgs->dataSize = 7;
-    // xSemaphoreGive(pubArgs->mutex);
+    //Spawn Subscriber Task
+    ESP_LOGI("MQTTClient", "Spawning subscriber task");
+    xTaskCreate(createSubscriber, "rngSubscriber", 4096, (void*)subArgs, 4, NULL);
 
     uint32_t publisher_exitcode;
     xTaskNotifyWait(0, 0, &publisher_exitcode, portMAX_DELAY);
@@ -106,4 +124,6 @@ void app_main(void)
 
     ESP_LOGI("MQTTClient", "Closing socket");
     closesocket(pubArgs->socketHandle);
+    free(pubArgs);
+    free(subArgs);
 }

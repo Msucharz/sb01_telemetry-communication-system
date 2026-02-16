@@ -66,10 +66,10 @@ void createSubscriber(void* args){
 
     // try to recieve CONNACK
     ESP_LOGI(logTag, "Trying to recieve CONNACK");
-    exitcode = recv(subargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+    exitcode = recv(subargs->socketHandle, bytebuf, sizeof(MQTTMsg), 0);
     while (exitcode <= 0) {
         ESP_LOGW(logTag, "CONNACK not recieved, retrying...");
-        exitcode = recv(subargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+        exitcode = recv(subargs->socketHandle, bytebuf, sizeof(MQTTMsg), 0);
         vTaskDelay(1000);
     }
 
@@ -96,7 +96,7 @@ void createSubscriber(void* args){
         vTaskDelete(NULL);
     }
     SUBSCRIBE(msg).packetId = currPacketID;
-    strcpy(subargs->topic, SUBSCRIBE(msg).topic);
+    strcpy(SUBSCRIBE(msg).topic, subargs->topic);
     calculateRemainingLength(msg, &outputLength);
     msg->length = outputLength;
 
@@ -113,15 +113,15 @@ void createSubscriber(void* args){
 
     // try to recieve SUBACK
     ESP_LOGI(logTag, "Trying to recieve SUBACK");
-    exitcode = recv(subargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+    exitcode = recv(subargs->socketHandle, bytebuf, sizeof(MQTTMsg), 0);
     while (exitcode <= 0) {
         ESP_LOGW(logTag, "SUBACK not recieved, retrying...");
-        exitcode = recv(subargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+        exitcode = recv(subargs->socketHandle, bytebuf, sizeof(MQTTMsg), 0);
         vTaskDelay(1000);
     }
 
     ESP_LOGI(logTag, "Recieved message, decoding");
-    decodeMQTTMsg(bytebuf, outputLength, msg);
+    exitcode = decodeMQTTMsg(bytebuf, outputLength, msg);
     if (exitcode) {
         ESP_LOGE(logTag, "Could not decode SUBACK message: exitcode %d", exitcode);
         xTaskNotify(subargs->parentHandle, exitcode, eSetValueWithOverwrite);
@@ -142,12 +142,17 @@ void createSubscriber(void* args){
         xSemaphoreTake(subargs->pause, portMAX_DELAY);
         // try to recieve pending changes
         ESP_LOGI(logTag, "Checking for PUBLISH");
-        exitcode = recv(subargs->socketHandle, bytebuf, outputLength, 0);
+        exitcode = recv(subargs->socketHandle, bytebuf, sizeof(MQTTMsg), 0);
         // continue if timeout
-        if (exitcode) {
+        if (exitcode == 0) {
             ESP_LOGI(logTag, "No new data pending");
             if (subargs->delay != -1) vTaskDelay(pdMS_TO_TICKS(subargs->delay));
             continue;
+        }
+        if (exitcode < 0) {
+            ESP_LOGE(logTag, "Negative recv exitcode: problem with socket connection: exitcode %d", exitcode);
+            xTaskNotify(subargs->parentHandle, exitcode, eSetValueWithOverwrite);
+            vTaskDelete(NULL);
         }
         ESP_LOGI(logTag, "Message recieved, decoding");
         exitcode = decodeMQTTMsg(bytebuf, outputLength, msg);
@@ -218,10 +223,10 @@ void createPublisher(void* args){
 
     // try to recieve CONNACK
     ESP_LOGI(logTag, "Trying to recieve CONNACK");
-    exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+    exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg), 0);
     while (exitcode <= 0) {
         ESP_LOGW(logTag, "CONNACK not recieved, retrying...");
-        exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+        exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg), 0);
         vTaskDelay(1000);
     }
     ESP_LOGI(logTag, "Recieved message, decoding");
@@ -292,10 +297,10 @@ void createPublisher(void* args){
             send(pubargs->socketHandle, bytebuf, outputLength, 0);
             // try to recieve PUBACK msg
             ESP_LOGI(logTag, "Waiting for PUBACK");
-            exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+            exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg), 0);
             while (exitcode <= 0) {
                 ESP_LOGW(logTag, "PUBACK not recieved, retrying...");
-                exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg)-1, 0);
+                exitcode = recv(pubargs->socketHandle, bytebuf, sizeof(MQTTMsg), 0);
                 vTaskDelay(1000);
             }
             ESP_LOGI(logTag, "Decoding recieved message");

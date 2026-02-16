@@ -254,13 +254,18 @@ int decodeMQTTMsg(uint8_t* messageBuffer, uint64_t messageBufferLength, MQTTMsg*
         default:
             if (decodedType == 0x50 || decodedType == 0x62 || decodedType == 0x70){
                 // packets PUBREC, PUBREL or PUBCOMP not supported
+                ESP_LOGE("Decoder", "Unsupported message type: %x", decodedType);
                 return UNSUPPORTED_MESSAGE_TYPE;
             }
             else if ((decodedType & 0xF0) == PUBLISH){
                 // QoS 2 not supported
                 return UNSUPPORTED_QOS;
             }
-            else return MALFORMED_MQTT_MESSAGE;
+            else {
+                // Just straight up wrong
+                ESP_LOGE("Decoder", "Incorrect message type: %x", decodedType);
+                return MALFORMED_MQTT_MESSAGE;
+            }
     }
     msg->type = decodedType;
 
