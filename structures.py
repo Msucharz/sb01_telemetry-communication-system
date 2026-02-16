@@ -8,6 +8,9 @@ from io import BytesIO
 from enum import Enum, EnumType
 
 class MQTTError(Exception):
+    """
+    Generic Exception related to the MQTT standard
+    """
     def __init__(self, *args):
         super().__init__(*args)
 
@@ -30,6 +33,14 @@ class MQTTTypes:
     all_types = [CONNECT, CONNACK, PUBLISH, PUBACK, SUBSCRIBE, SUBACK, UNSUBSCRIBE, UNSUBACK, PINGREQ, PINGRESP, DISCONNECT, AUTH]
 
     def string_by_value(byte: bytes):
+        """
+        Converts a bytes value back into it's corresponding message type, and returns it as string
+        
+        :param byte: Byte representation of MQTT message type
+        :type byte: bytes
+        :return: String representation of MQTT message type
+        :rtype: str
+        """
         if len(byte) > 1:
             raise ValueError("Only 1 byte values are accepted")
         match byte:
@@ -61,9 +72,9 @@ class MQTTTypes:
                 if (byte[0] & 0xf0) == MQTTTypes.PUBLISH:
                     return "PUBLISH"
                 elif byte in [b'\x50', b'\x62', b'\x70']:
-                    raise MQTTTypes("Unimplemented MQTT message type")
+                    raise MQTTError("Unimplemented MQTT message type")
                 else:
-                    raise MQTTTypes("Unknown MQTT message type")
+                    raise MQTTError("Unknown MQTT message type")
 
 
 class ExperimentLog():
@@ -143,8 +154,11 @@ class CommLog():
     
 
 class MQTTMsg():
+    """
+    Represents a single message in MQTT standard
+    """
     # this will not be fully compliant with the MQTT5.0 standard as I am a lazy bastard
-    # more specifically, I am not touching QoS bytes and probably not implementing properties
+    # more specifically, I am not touching QoS bytes and probably not implementing properties nor authentication
     def __init__(self, type: EnumType, connection_uuid: uuid.UUID, packet_id: bytes, topic: str =None, data: bytes =None):
         self.connection_uuid = connection_uuid
         self.type = type
@@ -154,6 +168,12 @@ class MQTTMsg():
     
 
     def encode(self):
+        """
+        Serializes the MQTTMsg into a bytes object according to (loosely based on) MQTT 5.0 spec
+
+        :return: bytes object representation of MQTTMsg
+        :rtype: bytes
+        """
         assembly_array = bytearray([])
         assembly_array.extend(self.type)
 
@@ -226,6 +246,14 @@ class MQTTMsg():
 
     @classmethod
     def decode(cls, data: bytes) -> 'MQTTMsg':
+        """
+        Tries to deserialize a bytes object into MQTTMsg
+        
+        :param data: Source bytes object
+        :type data: bytes
+        :return: Deserialized MQTT message
+        :rtype: MQTTMsg
+        """
         input_stream = BytesIO(data)
         msg_type = input_stream.read(1)
         if msg_type not in MQTTTypes.all_types:
@@ -311,6 +339,12 @@ class MQTTMsg():
     
 
     def stringify(self) -> str:
+        """
+        Returns a string representation of an MQTTMsg object, mostly for logging
+        
+        :return: String representation of called MQTTMsg object
+        :rtype: str
+        """
         universal = (f"{MQTTTypes.string_by_value(self.type)}: cUID - {self.connection_uuid}; ")
         match self.type:
             case MQTTTypes.CONNECT:
@@ -381,8 +415,16 @@ class Topic:
         return -1
     
     def update_data(self, data):
+        """
+        Updates the value under this topic
+        
+        :param data: New data
+        """
         self.last_data = data
 
     def get_data(self):
+        """
+        Returns current data under topic
+        """
         return self.last_data
 

@@ -3,6 +3,8 @@
 #    config file, stores program configuration
 #
 # ===============================================
+#
+#  Unfortunately, due to programming limitations, there is separate config for the C client and the broker
 
 CONFIG = {
     "database": {
@@ -16,5 +18,5 @@ CONFIG = {
         "server_tickrate": 100,
         "max_connections": 5,
         "max_queue_size": 100,
-    },
+    }
 }

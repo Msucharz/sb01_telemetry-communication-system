@@ -1,36 +1,32 @@
 import socket
-import config
-from structures import MQTTMsg, MQTTTypes, MQTTError
-from select import select
+import client
+import threading
+import random
 import time
 
-def get_msg():
-    msg_type = input("Enter message type as hex string: ")
-    msg_type = bytes.fromhex(msg_type)
-    topic = input("Enter topic: ")
-    try:
-        packet_id = int(input("Enter packet ID (0-65535): "))
-    except ValueError:
-        packet_id = None
-    payload = input("Enter payload: ")
-    if msg_type not in MQTTTypes.all_types:
-        raise ValueError("Invalid message type")
-    return MQTTMsg(msg_type, None, packet_id.to_bytes(2, 'big') if packet_id else None, topic if topic else None, payload.encode() if payload else None)
+def pub1():
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.connect(("10.42.0.1", 7001))
+    publisher = client.Publisher(server, "rngval", 1)
+    while True:
+        randval = random.randint(0, 1000000000)
+        publisher.update(randval.to_bytes(4, "big"))
+        time.sleep(0.5)
+
+def sub1():
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.connect(("10.42.0.1", 7001))
+    subscriber = client.Subscriber(server, "RNG", lambda x: print(f"value recieved!: {int.from_bytes(x)}"), 1)
+    subscriber.listen()
 
 if __name__ == "__main__":
-    addr = config.CONFIG['system']['server_addr']
-    port = config.CONFIG['system']['server_socket_number']
-    client_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    client_sock.connect((addr, port))
-    print(f"Connected to server at {addr}:{port}")
-    while True:
-        msg = get_msg()
-        print(f"Finalized message bytes: {msg.encode()}")
-        client_sock.send(msg.encode())
-        if msg.type == MQTTTypes.DISCONNECT:
-            client_sock.close()
-            break
-        time.sleep(1)
-        while client_sock in select([client_sock], [], [], 0.1)[0]:
-            response = client_sock.recv(1024)
-            print(f"Received from server: {MQTTMsg.decode(response).stringify()}")
+    # spawn publisher task
+    publisher_handle = threading.Thread(target=pub1)
+    publisher_handle.start()
+
+    # spawn subscriber task
+    # subscriber_handle = threading.Thread(target=sub1)
+    # subscriber_handle.start()
+
+    publisher_handle.join()
+    # subscriber_handle.join()

@@ -42,7 +42,7 @@ class DB():
         """
         if (self.raw_log_size+1 > CONFIG['database']['raw_log_max_lines']):  # remove oldest log
             if (self.verbose):
-                logger.warning("DB: raw log reached max size, oldest logs will be removed and further logging will be slower, clear old logs!")
+                self.logger.warning("DB: raw log reached max size, oldest logs will be removed and further logging will be slower, clear old logs!")
             temp_path = None
             with open(self.raw_log_path, 'r') as f_in:
                 with NamedTemporaryFile(mode='w', delete=False) as f_out:

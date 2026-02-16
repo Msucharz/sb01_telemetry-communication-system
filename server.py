@@ -108,6 +108,7 @@ class Connection(mp.Process):
 
 class ConnectionManager:
     def __init__(self, logger = None):
+        self.connection_count = 0
         self.connections = {}
         if logger is not None:
             self.logger = logger
@@ -133,6 +134,7 @@ class ConnectionManager:
         new_connection = Connection(client_socket, new_uuid, broker_input_queue, broker_output_queue, verbose=verbose)
         new_connection.start()
         self.connections[new_uuid] = new_connection
+        self.connection_count += 1 
         return new_uuid
     
     def remove_connection(self, connection_uuid: uuid.UUID) -> None:
@@ -144,6 +146,7 @@ class ConnectionManager:
         """
         if connection_uuid in self.connections.keys():
             del self.connections[connection_uuid]
+            self.connection_count -= 1
         else:
             raise KeyError(f"Connection with uuid {connection_uuid} not found.")
         
@@ -171,6 +174,7 @@ class ConnectionManager:
                 if self.verbose:
                     self.logger.debug(f"Connection@{connection_uuid} lost, removing from connection list.")
                 del self.connections[connection_uuid]
+                self.connection_count -= 1
 
     def close(self) -> None:
         """closes all Connection objects in internal connection list
@@ -179,8 +183,8 @@ class ConnectionManager:
             connection.close_socket()
         self.connections.clear()
     
-    def __sizeof__(self):
-        return len(self.connections.keys())
+    def __len__(self):
+        return self.connection_count
 
 
 
@@ -204,7 +208,7 @@ class Server(mp.Process):
         self.address = CONFIG['system']['server_addr']
         self.socknum = CONFIG['system']['server_socket_number']
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.socket.settimeout(CONFIG['system']['server_tickrate'])
+        self.socket.settimeout(1/CONFIG['system']['server_tickrate'])
         try:
             self.socket.bind((self.address, self.socknum))
         except OSError:
@@ -272,6 +276,7 @@ class Server(mp.Process):
                     new_client_queue = mp.Queue(CONFIG['system']['max_queue_size'])
                     self.connections.create_connection(connection[0], self.broker_inqueue, new_client_queue, verbose=self.verbose)
                 else:
+                    self.logger.debug(f"[{self.__class__.__name__}]: Maximum connections reached!")
                     raise TimeoutError # technically bad practice because exceptions are long and unpredictable, but this is python, efficiency is already out the window
             except TimeoutError:
                 # pass broker messages
