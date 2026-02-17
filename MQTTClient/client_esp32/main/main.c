@@ -97,8 +97,11 @@ void app_main(void)
     ESP_LOGI("MQTTClient", "Trying to connect to broker on IP: %s:%d", CONFIG_MQTT_BROKER_IP, CONFIG_MQTT_BROKER_SOCKET);
     exitcode = connect(brokerSocket, (struct sockaddr *)&dest_addr, sizeof(dest_addr));
     while (exitcode != 0) {
+        if (errno == 128){ // host unreachable
+            ESP_LOGE(TAG, "Endpoint does not exist, restart required");
+            esp_restart();
+        }
         ESP_LOGE(TAG, "Socket connect failed, retrying in 5s: errno %d", errno);
-        close(brokerSocket);
         vTaskDelay(pdMS_TO_TICKS(5000));
         exitcode = connect(brokerSocket, (struct sockaddr *)&dest_addr, sizeof(dest_addr));
     }

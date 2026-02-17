@@ -17,20 +17,25 @@ from config import CONFIG
 
 
 class MQTTBroker():
-    def __init__(self, verbose: bool = False):
+    def __init__(self, verbose: bool = False, dry_run: bool = False):
         """main MQTT server class, parses incoming messages and responds accordingly
 
         :param verbose: write debug logs to stderr, defaults to False
         :type verbose: bool, optional
+        :param dry_run: don't start server or database, for testing
+        :type dry_run: bool, optional
         """
         self.verbose = verbose
         self.logger = None
+        self.dry_run = dry_run
         if self.verbose:
             self.logger = mp.log_to_stderr(level=logging.DEBUG)
-        self.database = DB(self.logger)
+        if not dry_run:
+            self.database = DB(self.logger)
         self.broker_input_queue = mp.Queue(CONFIG['system']['max_connections'])
         self.broker_to_server_queue = mp.Queue(CONFIG['system']['max_connections'])
-        self.server = Server(self.broker_input_queue, self.broker_to_server_queue , verbose=self.verbose)
+        if not dry_run:
+            self.server = Server(self.broker_input_queue, self.broker_to_server_queue , verbose=self.verbose)
         self.topics = {}
         self.pids_in_use = set()
 
@@ -57,6 +62,7 @@ class MQTTBroker():
         first_id = b'\xff\xff'
         while first_id in self.pids_in_use:
             first_id = (int.from_bytes(first_id, 'big', signed=False) - 1).to_bytes(2, 'big')
+        self.pids_in_use.add(first_id)
         return first_id
     
     def release_packet_id(self, packet_id: bytes):

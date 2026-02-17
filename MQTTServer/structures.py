@@ -427,4 +427,10 @@ class Topic:
         Returns current data under topic
         """
         return self.last_data
+    
+    def __eq__(self, value):
+        if isinstance(value, Topic):
+            return (self.last_data == value.last_data)
+        else:
+            return (self.last_data == value)
 

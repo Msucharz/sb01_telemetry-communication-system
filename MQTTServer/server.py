@@ -228,7 +228,8 @@ class Server(mp.Process):
         try:
             self.socket.bind((self.address, self.socknum))
         except OSError:
-            self.logger.debug(f"[{self.__class__.__name__}]: Could not bind to {self.address}:{self.socknum}, address already in use?")
+            if self.verbose:
+                self.logger.debug(f"[{self.__class__.__name__}]: Could not bind to {self.address}:{self.socknum}, address already in use?")
             raise
         self.connections = ConnectionManager(self.logger if self.verbose else None)
     
