@@ -8,6 +8,7 @@
 import time
 import logging
 import multiprocessing as mp
+import argparse
 from server import Server
 from structures import ExperimentLog, CommLog, MQTTMsg, Topic, MQTTError, MQTTTypes
 from dbmanager import DB
@@ -146,5 +147,8 @@ class MQTTBroker():
 
 
 if __name__ == "__main__":
-    broker = MQTTBroker(verbose=True)
+    parser = argparse.ArgumentParser(prog='MQTTBroker', description='Simple MQTT broker written as part of sb01_telemetry-communication-system')
+    parser.add_argument("-v", "--verbose", action="store_true", help="print logs to console")
+    args = vars(parser.parse_args())
+    broker = MQTTBroker(verbose=args['verbose'])
     broker.run()

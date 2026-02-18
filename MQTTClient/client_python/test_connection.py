@@ -8,9 +8,11 @@ def pub1():
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.connect(("10.42.0.1", 7001))
     publisher = client.Publisher(server, "rngval", 1)
+    val = 0
     while True:
-        randval = random.randint(0, 1000000000)
-        publisher.update(randval.to_bytes(4, "big"))
+        #randval = random.randint(0, 1000000000)
+        val += 1 
+        publisher.update(str("Hello" + str(val)).encode())
         time.sleep(2)
 
 def sub1():

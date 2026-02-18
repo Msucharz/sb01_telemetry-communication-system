@@ -9,7 +9,7 @@
 void exampleCallback(void* data, uint64_t dataSize){
     char dataAsText[dataSize+1];
     memcpy(dataAsText, data, dataSize);
-    for (int i=0; i<dataSize; i++) dataAsText[i]=dataAsText[i]+'0';
+    //for (int i=0; i<dataSize; i++) dataAsText[i]=dataAsText[i];
     dataAsText[dataSize] = '\0';
     ESP_LOGI("Callback", "Data Recieved!: %s", dataAsText);
 }

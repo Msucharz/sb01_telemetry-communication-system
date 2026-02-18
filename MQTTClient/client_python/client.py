@@ -1,7 +1,5 @@
 import socket
 import time
-import sys
-sys.path.append('../..')
 from structures import MQTTMsg, MQTTTypes, MQTTError
 from threading import Semaphore
 from typing import Callable
@@ -31,6 +29,16 @@ def releasePacketId(id: int | bytes):
 
 class Publisher:
     def __init__(self, socket: socket.socket, topic: str, delay: float = 0):
+        """
+        MQTT Publisher class
+        
+        :param socket: A socket object connected to a broker
+        :type socket: socket.socket
+        :param topic: the name of the topic this publisher will publish to
+        :type topic: str
+        :param delay: how long to wait between retries when awaiting data from broker
+        :type delay: float
+        """
         self.topic = topic
         self.socket = socket
         self.data = None
@@ -69,6 +77,18 @@ class Publisher:
 
 class Subscriber:
     def __init__(self, socket: socket.socket, topic: str, callback: Callable[[bytes], None], delay: float = 0):
+        """
+        MQTT Subscriber class
+        
+        :param socket: A socket object connected to a broker
+        :type socket: socket.socket
+        :param topic: the name of the topic this subscriber will listen on
+        :type topic: str
+        :param callback: a callback function that will be called every time new data is collected
+        :type callback: Callable[[bytes], None]
+        :param delay: how long to wait between retries when awaiting data from broker
+        :type delay: float
+        """
         self.topic = topic
         self.socket = socket
         self.callback = callback
